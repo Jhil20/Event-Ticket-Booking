@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import type { RegisterBody } from '../auth/authSchemas';
+import type { LoginBody, RegisterBody } from '../auth/authSchemas';
 import type { AuthService } from '../auth/authService';
 import type { PublicUser, UserRole } from '../repositories/userRepository';
 
@@ -32,6 +32,19 @@ export class AuthController {
 
     res.status(201).json({
       user: serializeUser(user),
+    });
+  };
+
+  /**
+   * Handles POST /api/auth/login.
+   */
+  login = async (req: Request, res: Response): Promise<void> => {
+    const input = req.body as LoginBody;
+    const result = await this.authService.login(input);
+
+    res.status(200).json({
+      token: result.token,
+      user: serializeUser(result.user),
     });
   };
 }

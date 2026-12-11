@@ -1,8 +1,12 @@
 import type { Server } from 'node:http';
 import type { Express } from 'express';
 import { createApp } from './app';
+import { AuthService } from './auth/authService';
+import { BcryptPasswordHasher } from './auth/bcryptPasswordHasher';
+import { JwtTokenService } from './auth/jwtTokenService';
 import { loadConfig, parseConfig, type AppConfig } from './config/env';
 import { createDatabaseClient, createPrismaClient } from './db/prisma';
+import { PrismaUserRepository } from './repositories/prismaUserRepository';
 import { systemClock } from './utils/clock';
 
 /**
@@ -29,9 +33,20 @@ export const bootstrapServer = async (
     throw err;
   }
 
+  const authService = new AuthService({
+    userRepository: new PrismaUserRepository(prisma),
+    passwordHasher: new BcryptPasswordHasher(),
+    tokenService: new JwtTokenService({
+      secret: config.jwtSecret,
+      expiresIn: config.jwtExpiresIn,
+      clock: systemClock,
+    }),
+  });
+
   const app = createApp({
     db: createDatabaseClient(prisma),
     clock: systemClock,
+    authService,
   });
 
   const listenFn =
