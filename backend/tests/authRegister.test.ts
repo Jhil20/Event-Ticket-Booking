@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import { AuthService } from '../src/auth/authService';
 import { BcryptPasswordHasher } from '../src/auth/bcryptPasswordHasher';
+import { JwtTokenService } from '../src/auth/jwtTokenService';
 import { AuthController } from '../src/controllers/authController';
 import { createDatabaseClient, createPrismaClient } from '../src/db/prisma';
 import { PrismaUserRepository } from '../src/repositories/prismaUserRepository';
@@ -52,6 +53,7 @@ describe('AuthController and POST /api/auth/register unit tests', () => {
         }),
       },
       passwordHasher: new BcryptPasswordHasher(4),
+      tokenService: new JwtTokenService({ secret: 'test-jwt-secret', expiresIn: '1h' }),
     });
 
     const controller = new AuthController(authService);
@@ -96,6 +98,7 @@ describe('AuthController and POST /api/auth/register unit tests', () => {
       authService: new AuthService({
         userRepository: failingRepo,
         passwordHasher: new BcryptPasswordHasher(4),
+        tokenService: new JwtTokenService({ secret: 'test-jwt-secret', expiresIn: '1h' }),
       }),
     });
 
@@ -132,6 +135,7 @@ describe('POST /api/auth/register (PostgreSQL integration)', () => {
       authService: new AuthService({
         userRepository: new PrismaUserRepository(prisma),
         passwordHasher: new BcryptPasswordHasher(),
+        tokenService: new JwtTokenService({ secret: 'test-jwt-secret', expiresIn: '1h' }),
       }),
     });
 

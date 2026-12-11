@@ -1,16 +1,31 @@
-import { ConflictError } from '../errors/AppError';
+import { ConflictError, UnauthorizedError } from '../errors/AppError';
 import type { PublicUser, UserRecord, UserRepository } from '../repositories/userRepository';
 import type { PasswordHasher } from './passwordHasher';
+import type { TokenService } from './tokenService';
 
 export interface RegisterInput {
   email: string;
   password: string;
 }
 
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+export interface LoginResult {
+  token: string;
+  user: PublicUser;
+}
+
 export interface AuthServiceDependencies {
   userRepository: UserRepository;
   passwordHasher: PasswordHasher;
+  tokenService: TokenService;
 }
+
+// Precomputed dummy bcrypt hash used when an email is unknown to reduce timing differences.
+const DUMMY_BCRYPT_HASH = '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
 
 const normalizeEmail = (email: string): string => email.trim().toLowerCase();
 
@@ -22,15 +37,17 @@ const toPublicUser = (user: UserRecord): PublicUser => ({
 });
 
 /**
- * Authentication domain service depending exclusively on repository and crypto interfaces.
+ * Authentication domain service depending exclusively on repository, crypto, and token interfaces.
  */
 export class AuthService {
   private readonly userRepository: UserRepository;
   private readonly passwordHasher: PasswordHasher;
+  private readonly tokenService: TokenService;
 
   constructor(deps: AuthServiceDependencies) {
     this.userRepository = deps.userRepository;
     this.passwordHasher = deps.passwordHasher;
+    this.tokenService = deps.tokenService;
   }
 
   /**
@@ -51,5 +68,33 @@ export class AuthService {
     });
 
     return toPublicUser(createdUser);
+  }
+
+  /**
+   * Verifies user credentials and issues a signed authentication token.
+   */
+  async login(input: LoginInput): Promise<LoginResult> {
+    const email = normalizeEmail(input.email);
+    const user = await this.userRepository.findByEmail(email);
+
+    if (!user) {
+      await this.passwordHasher.verify(input.password, DUMMY_BCRYPT_HASH);
+      throw new UnauthorizedError('Invalid email or password', 'INVALID_CREDENTIALS');
+    }
+
+    const passwordMatches = await this.passwordHasher.verify(input.password, user.passwordHash);
+    if (!passwordMatches) {
+      throw new UnauthorizedError('Invalid email or password', 'INVALID_CREDENTIALS');
+    }
+
+    const token = this.tokenService.sign({
+      sub: user.id,
+      role: user.role,
+    });
+
+    return {
+      token,
+      user: toPublicUser(user),
+    };
   }
 }

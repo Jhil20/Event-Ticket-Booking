@@ -66,3 +66,15 @@ export const registerSchema = z.strictObject({
 });
 
 export type RegisterBody = z.infer<typeof registerSchema>;
+
+/**
+ * Strict validation schema for POST /api/auth/login.
+ */
+export const loginSchema = z.strictObject({
+  email: normalizedEmailSchema,
+  password: z
+    .string({ error: 'Password must be a string' })
+    .min(1, { error: 'Password is required' }),
+});
+
+export type LoginBody = z.infer<typeof loginSchema>;
