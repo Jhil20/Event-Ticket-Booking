@@ -14,4 +14,5 @@ module.exports = {
   collectCoverageFrom: ['src/**/*.ts', '!src/server.ts'],
   coverageDirectory: 'coverage',
   clearMocks: true,
+  maxWorkers: 1,
 };

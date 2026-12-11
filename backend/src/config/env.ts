@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { assertTestDatabaseUrl, extractDatabaseName } from '../db/testGuard';
 
 export const DEFAULT_PORT = 3000;
+const JWT_EXPIRES_IN_PATTERN = /^[1-9]\d*[smhd]?$/;
 
 export type NodeEnv = 'development' | 'test' | 'production';
 
@@ -11,6 +12,8 @@ export interface AppConfig {
   nodeEnv: NodeEnv;
   port: number;
   databaseUrl: string;
+  jwtSecret: string;
+  jwtExpiresIn: string;
 }
 
 const emptyToUndefined = (value: string | undefined): string | undefined => {
@@ -52,6 +55,19 @@ const envSchema = z.object({
         }
       }),
   ),
+  JWT_SECRET: z.preprocess(
+    (val) => (typeof val === 'string' ? emptyToUndefined(val) : val),
+    z.string({ error: 'Missing required environment variable: JWT_SECRET' }),
+  ),
+  JWT_EXPIRES_IN: z.preprocess(
+    (val) => (typeof val === 'string' ? emptyToUndefined(val) : val),
+    z
+      .string({ error: 'Missing required environment variable: JWT_EXPIRES_IN' })
+      .regex(
+        JWT_EXPIRES_IN_PATTERN,
+        'Invalid JWT_EXPIRES_IN: must be a positive duration such as 60s, 15m, 1h, 7d, or integer seconds',
+      ),
+  ),
 });
 
 /**
@@ -73,6 +89,8 @@ export const parseConfig = (rawEnv: Record<string, string | undefined>): AppConf
     nodeEnv: result.data.NODE_ENV,
     port: result.data.PORT,
     databaseUrl: result.data.DATABASE_URL,
+    jwtSecret: result.data.JWT_SECRET,
+    jwtExpiresIn: result.data.JWT_EXPIRES_IN,
   };
 
   if (config.nodeEnv === 'test') {

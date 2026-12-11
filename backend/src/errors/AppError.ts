@@ -32,6 +32,15 @@ export class ValidationError extends AppError {
 }
 
 /**
+ * Authentication failure mapped to HTTP 401.
+ */
+export class UnauthorizedError extends AppError {
+  constructor(message = 'Unauthorized', code = 'UNAUTHORIZED') {
+    super(401, code, message);
+  }
+}
+
+/**
  * Unmatched route or missing resource error mapped to HTTP 404.
  */
 export class NotFoundError extends AppError {
