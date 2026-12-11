@@ -1,36 +1,95 @@
 import path from 'node:path';
 import dotenv from 'dotenv';
-import { loadEnv, parsePort } from '../src/config/env';
+import { parseConfig } from '../src/config/env';
+import { bootstrapServer } from '../src/server';
 
-describe('Environment configuration', () => {
-  const originalPort = process.env.PORT;
+describe('Environment configuration and startup validation', () => {
+  const validDevUrl = 'postgresql://user:pass@localhost:5432/ticket_booking?schema=public';
+  const validTestUrl = 'postgresql://user:pass@localhost:5432/ticket_booking_test?schema=public';
 
-  afterEach(() => {
-    if (originalPort === undefined) {
-      delete process.env.PORT;
-    } else {
-      process.env.PORT = originalPort;
+  it('parses valid config with defaults for NODE_ENV and PORT', () => {
+    const config = parseConfig({
+      DATABASE_URL: validDevUrl,
+    });
+
+    expect(config).toEqual({
+      nodeEnv: 'development',
+      port: 3000,
+      databaseUrl: validDevUrl,
+    });
+  });
+
+  it('parses explicit NODE_ENV and PORT', () => {
+    const config = parseConfig({
+      NODE_ENV: 'production',
+      PORT: '8080',
+      DATABASE_URL: validDevUrl,
+    });
+
+    expect(config).toEqual({
+      nodeEnv: 'production',
+      port: 8080,
+      databaseUrl: validDevUrl,
+    });
+  });
+
+  it('fails validation for invalid or out-of-range PORT', () => {
+    for (const badPort of ['abc', '0', '-1', '65536', '3000.5']) {
+      expect(() =>
+        parseConfig({
+          PORT: badPort,
+          DATABASE_URL: validDevUrl,
+        }),
+      ).toThrow(/PORT/i);
     }
   });
 
-  it('returns default port 3000 when PORT is undefined or empty', () => {
-    expect(parsePort(undefined)).toBe(3000);
-    expect(parsePort('')).toBe(3000);
+  it('missing or empty DATABASE_URL stops config parsing', () => {
+    expect(() => parseConfig({ PORT: '3000', NODE_ENV: 'development' })).toThrow(/DATABASE_URL/);
+    expect(() => parseConfig({ PORT: '3000', DATABASE_URL: '' })).toThrow(/DATABASE_URL/);
+    expect(() => parseConfig({ PORT: '3000', DATABASE_URL: '   ' })).toThrow(/DATABASE_URL/);
   });
 
-  it('parses valid integer port numbers', () => {
-    expect(parsePort('4000')).toBe(4000);
-    expect(parsePort('8080')).toBe(8080);
+  it('rejects non-PostgreSQL or malformed DATABASE_URL', () => {
+    expect(() =>
+      parseConfig({ DATABASE_URL: 'mysql://user:pass@localhost:3306/ticket_booking' }),
+    ).toThrow(/DATABASE_URL/);
+    expect(() => parseConfig({ DATABASE_URL: 'not-a-valid-url' })).toThrow(/DATABASE_URL/);
+    expect(() => parseConfig({ DATABASE_URL: 'postgresql://user:pass@localhost:5432/' })).toThrow(
+      /DATABASE_URL/,
+    );
   });
 
-  it('falls back to 3000 for invalid or out-of-range ports', () => {
-    expect(parsePort('abc')).toBe(3000);
-    expect(parsePort('0')).toBe(3000);
-    expect(parsePort('-1')).toBe(3000);
-    expect(parsePort('65536')).toBe(3000);
+  it('rejects non-_test database URL when NODE_ENV is test', () => {
+    expect(() =>
+      parseConfig({
+        NODE_ENV: 'test',
+        DATABASE_URL: validDevUrl,
+      }),
+    ).toThrow(/_test/);
+
+    const testConfig = parseConfig({
+      NODE_ENV: 'test',
+      DATABASE_URL: validTestUrl,
+    });
+    expect(testConfig.nodeEnv).toBe('test');
+    expect(testConfig.databaseUrl).toBe(validTestUrl);
   });
 
-  it('loads PORT from .env.example cleanly via dotenv', () => {
+  it('missing DATABASE_URL stops startup before binding a port', async () => {
+    const listenSpy = jest.fn();
+
+    await expect(
+      bootstrapServer({
+        rawEnv: { PORT: '3000', NODE_ENV: 'development' },
+        listen: listenSpy,
+      }),
+    ).rejects.toThrow(/DATABASE_URL/);
+
+    expect(listenSpy).not.toHaveBeenCalled();
+  });
+
+  it('loads valid placeholder config from .env.example cleanly via dotenv', () => {
     const parsed: Record<string, string> = {};
     const result = dotenv.config({
       path: path.resolve(__dirname, '../.env.example'),
@@ -39,13 +98,9 @@ describe('Environment configuration', () => {
     });
 
     expect(result.error).toBeUndefined();
-    expect(parsePort(parsed.PORT)).toBe(3000);
-  });
-
-  it('loadEnv loads backend/.env and returns resolved port', () => {
-    delete process.env.PORT;
-    const config = loadEnv();
-
-    expect(config).toEqual({ port: 3000 });
+    const config = parseConfig(parsed);
+    expect(config.port).toBe(3000);
+    expect(config.nodeEnv).toBe('development');
+    expect(config.databaseUrl).toContain('ticket_booking');
   });
 });

@@ -1,28 +1,42 @@
-import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-
-const isJsonSyntaxError = (err: unknown): err is SyntaxError =>
-  err instanceof SyntaxError && 'body' in err;
+import express, { Router, type Express, type Request, type Response } from 'express';
+import type { DatabaseClient } from './db/prisma';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import type { Clock } from './utils/clock';
 
 /**
- * Creates and configures the Express application instance without binding a port.
+ * Explicit runtime dependencies injected into the Express application factory.
  */
-export const createApp = (): Express => {
+export interface AppDependencies {
+  db: DatabaseClient;
+  clock: Clock;
+  testRouter?: Router;
+}
+
+/**
+ * Creates and configures the Express application instance without binding a network port.
+ */
+export const createApp = (deps: AppDependencies): Express => {
   const app = express();
+  const apiRouter = Router();
 
   app.use(express.json());
 
-  app.get('/health', (_req: Request, res: Response): void => {
-    res.status(200).json({ status: 'ok' });
+  apiRouter.get('/health', async (_req: Request, res: Response): Promise<void> => {
+    await deps.db.ping();
+    res.status(200).json({
+      status: 'ok',
+      database: 'up',
+      timestamp: deps.clock.now().toISOString(),
+    });
   });
 
-  app.use((err: unknown, _req: Request, res: Response, next: NextFunction): void => {
-    if (isJsonSyntaxError(err)) {
-      res.status(400).json({ error: 'Invalid JSON payload' });
-      return;
-    }
+  if (deps.testRouter) {
+    apiRouter.use('/_test', deps.testRouter);
+  }
 
-    next(err);
-  });
+  app.use('/api', apiRouter);
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 };

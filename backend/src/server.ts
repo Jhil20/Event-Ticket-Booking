@@ -1,9 +1,78 @@
+import type { Server } from 'node:http';
+import type { Express } from 'express';
 import { createApp } from './app';
-import { loadEnv } from './config/env';
+import { loadConfig, parseConfig, type AppConfig } from './config/env';
+import { createDatabaseClient, createPrismaClient } from './db/prisma';
+import { systemClock } from './utils/clock';
 
-const { port } = loadEnv();
-const app = createApp();
+/**
+ * Optional overrides used when testing server bootstrap without side effects.
+ */
+export interface BootstrapOptions {
+  rawEnv?: Record<string, string | undefined>;
+  listen?: (app: Express, port: number) => Server;
+}
 
-app.listen(port, () => {
-  console.log(`Server listening on port ${port}`);
-});
+/**
+ * Validates configuration, connects to PostgreSQL, constructs the Express app, and starts listening.
+ */
+export const bootstrapServer = async (
+  options: BootstrapOptions = {},
+): Promise<{ server: Server; config: AppConfig; shutdown: () => Promise<void> }> => {
+  const config = options.rawEnv ? parseConfig(options.rawEnv) : loadConfig();
+  const prisma = createPrismaClient(config.databaseUrl);
+
+  try {
+    await prisma.$connect();
+  } catch (err) {
+    await prisma.$disconnect().catch(() => undefined);
+    throw err;
+  }
+
+  const app = createApp({
+    db: createDatabaseClient(prisma),
+    clock: systemClock,
+  });
+
+  const listenFn =
+    options.listen ??
+    ((expressApp, port) =>
+      expressApp.listen(port, () => {
+        console.log(`Server listening on port ${port}`);
+      }));
+
+  const server = listenFn(app, config.port);
+
+  const shutdown = async (): Promise<void> => {
+    await new Promise<void>((resolve, reject) => {
+      server.close((err) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+        resolve();
+      });
+    });
+    await prisma.$disconnect();
+  };
+
+  return { server, config, shutdown };
+};
+
+if (require.main === module) {
+  bootstrapServer()
+    .then(({ shutdown }) => {
+      const handleSignal = (): void => {
+        void shutdown()
+          .then(() => process.exit(0))
+          .catch(() => process.exit(1));
+      };
+      process.once('SIGINT', handleSignal);
+      process.once('SIGTERM', handleSignal);
+    })
+    .catch((err: unknown) => {
+      const message = err instanceof Error ? err.message : 'Unknown startup failure';
+      console.error(`Failed to start server: ${message}`);
+      process.exit(1);
+    });
+}

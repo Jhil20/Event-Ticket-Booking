@@ -6,6 +6,7 @@ const tsJestTransformCfg = createDefaultPreset().transform;
 module.exports = {
   testEnvironment: 'node',
   roots: ['<rootDir>/tests'],
+  globalSetup: '<rootDir>/tests/setup/globalSetup.ts',
   testMatch: ['**/*.test.ts'],
   transform: {
     ...tsJestTransformCfg,

@@ -1,34 +1,96 @@
 import path from 'node:path';
 import dotenv from 'dotenv';
+import { z } from 'zod';
+import { assertTestDatabaseUrl, extractDatabaseName } from '../db/testGuard';
 
 export const DEFAULT_PORT = 3000;
 
+export type NodeEnv = 'development' | 'test' | 'production';
+
+export interface AppConfig {
+  nodeEnv: NodeEnv;
+  port: number;
+  databaseUrl: string;
+}
+
+const emptyToUndefined = (value: string | undefined): string | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? undefined : trimmed;
+};
+
+const envSchema = z.object({
+  NODE_ENV: z.preprocess(
+    (val) => (typeof val === 'string' ? emptyToUndefined(val) : val),
+    z.enum(['development', 'test', 'production']).default('development'),
+  ),
+  PORT: z.preprocess(
+    (val) => (typeof val === 'string' ? emptyToUndefined(val) : val),
+    z
+      .string()
+      .regex(/^\d+$/, 'Invalid PORT: must be an integer between 1 and 65535')
+      .transform((val) => Number(val))
+      .refine((port) => Number.isInteger(port) && port >= 1 && port <= 65535, {
+        message: 'Invalid PORT: must be an integer between 1 and 65535',
+      })
+      .default(DEFAULT_PORT),
+  ),
+  DATABASE_URL: z.preprocess(
+    (val) => (typeof val === 'string' ? emptyToUndefined(val) : val),
+    z
+      .string({ error: 'Missing required environment variable: DATABASE_URL' })
+      .superRefine((url, ctx) => {
+        try {
+          extractDatabaseName(url);
+        } catch (err) {
+          ctx.addIssue({
+            code: 'custom',
+            message: err instanceof Error ? err.message : 'Invalid DATABASE_URL',
+          });
+        }
+      }),
+  ),
+});
+
 /**
- * Parses a port string into a valid TCP port number, falling back to DEFAULT_PORT.
+ * Parses and validates raw environment variables into a typed AppConfig.
  */
-export const parsePort = (rawPort: string | undefined): number => {
-  if (!rawPort) {
-    return DEFAULT_PORT;
+export const parseConfig = (rawEnv: Record<string, string | undefined>): AppConfig => {
+  const result = envSchema.safeParse(rawEnv);
+  if (!result.success) {
+    const summary = result.error.issues
+      .map((issue) => {
+        const key = issue.path.length > 0 ? `${issue.path.join('.')}: ` : '';
+        return `${key}${issue.message}`;
+      })
+      .join('; ');
+    throw new Error(`Invalid environment configuration: ${summary}`);
   }
 
-  const parsed = Number(rawPort);
-  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65535) {
-    return DEFAULT_PORT;
+  const config: AppConfig = {
+    nodeEnv: result.data.NODE_ENV,
+    port: result.data.PORT,
+    databaseUrl: result.data.DATABASE_URL,
+  };
+
+  if (config.nodeEnv === 'test') {
+    assertTestDatabaseUrl(config.databaseUrl);
   }
 
-  return parsed;
+  return config;
 };
 
 /**
- * Loads environment variables from backend/.env and returns resolved runtime config.
+ * Loads the appropriate dotenv file (.env.test in test mode, .env otherwise) and validates config.
  */
-export const loadEnv = (): { port: number } => {
+export const loadConfig = (): AppConfig => {
+  const envFileName = process.env.NODE_ENV === 'test' ? '.env.test' : '.env';
   dotenv.config({
-    path: path.resolve(__dirname, '../../.env'),
+    path: path.resolve(__dirname, '../../', envFileName),
     quiet: true,
   });
 
-  return {
-    port: parsePort(process.env.PORT),
-  };
+  return parseConfig(process.env);
 };
