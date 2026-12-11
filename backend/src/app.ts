@@ -1,6 +1,9 @@
 import express, { Router, type Express, type Request, type Response } from 'express';
+import type { AuthService } from './auth/authService';
+import { AuthController } from './controllers/authController';
 import type { DatabaseClient } from './db/prisma';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { createAuthRouter } from './routes/authRoutes';
 import type { Clock } from './utils/clock';
 
 /**
@@ -9,6 +12,7 @@ import type { Clock } from './utils/clock';
 export interface AppDependencies {
   db: DatabaseClient;
   clock: Clock;
+  authService?: AuthService;
   testRouter?: Router;
 }
 
@@ -29,6 +33,11 @@ export const createApp = (deps: AppDependencies): Express => {
       timestamp: deps.clock.now().toISOString(),
     });
   });
+
+  if (deps.authService) {
+    const authController = new AuthController(deps.authService);
+    apiRouter.use('/auth', createAuthRouter(authController));
+  }
 
   if (deps.testRouter) {
     apiRouter.use('/_test', deps.testRouter);

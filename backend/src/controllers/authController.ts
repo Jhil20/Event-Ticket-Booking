@@ -1,0 +1,37 @@
+import type { Request, Response } from 'express';
+import type { RegisterBody } from '../auth/authSchemas';
+import type { AuthService } from '../auth/authService';
+import type { PublicUser, UserRole } from '../repositories/userRepository';
+
+export interface SerializedUser {
+  id: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+const serializeUser = (user: PublicUser): SerializedUser => ({
+  id: user.id,
+  email: user.email,
+  role: user.role,
+  createdAt: user.createdAt.toISOString(),
+});
+
+/**
+ * HTTP controller handling authentication requests.
+ */
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  /**
+   * Handles POST /api/auth/register.
+   */
+  register = async (req: Request, res: Response): Promise<void> => {
+    const input = req.body as RegisterBody;
+    const user = await this.authService.register(input);
+
+    res.status(201).json({
+      user: serializeUser(user),
+    });
+  };
+}
