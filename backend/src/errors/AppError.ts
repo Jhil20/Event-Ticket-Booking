@@ -39,3 +39,12 @@ export class NotFoundError extends AppError {
     super(404, 'NOT_FOUND', message);
   }
 }
+
+/**
+ * Resource conflict error (e.g., duplicate email) mapped to HTTP 409.
+ */
+export class ConflictError extends AppError {
+  constructor(message = 'Resource already exists', code = 'CONFLICT') {
+    super(409, code, message);
+  }
+}
