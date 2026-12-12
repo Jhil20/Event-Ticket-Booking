@@ -1,4 +1,35 @@
+import type { EventQuery } from '../events/eventQueryBuilder';
+
 export type EventCategory = 'concert' | 'conference' | 'sports' | 'theatre';
+
+/**
+ * Public event projection returned by listing and search queries (excludes internal audit timestamps).
+ */
+export interface EventListItem {
+  id: string;
+  code: string;
+  name: string;
+  venue: string;
+  category: EventCategory;
+  startsAt: Date;
+  priceInPaise: number;
+  seatsAvailable: number;
+}
+
+/**
+ * Repository result for upcoming event listing and search queries.
+ */
+export interface EventQueryResult {
+  events: EventListItem[];
+  truncated: boolean;
+}
+
+/**
+ * Read-only query persistence contract used by EventQueryService.
+ */
+export interface EventQueryRepository {
+  find(query: EventQuery): Promise<EventQueryResult>;
+}
 
 /**
  * Persisted event entity returned from the repository layer.
