@@ -1,10 +1,21 @@
 export type BookingStatus = 'CONFIRMED' | 'CANCELLED';
 
 /**
- * Minimal event summary returned alongside a booking.
+ * Minimal event summary returned alongside a newly created booking.
  */
 export interface BookingEventSummary {
   name: string;
+  startsAt: Date;
+}
+
+/**
+ * Event summary returned in user booking history and cancellation responses.
+ */
+export interface MyBookingEventSummary {
+  id: string;
+  code: string;
+  name: string;
+  venue: string;
   startsAt: Date;
 }
 
@@ -30,6 +41,19 @@ export interface BookingWithEvent extends BookingRecord {
 }
 
 /**
+ * Booking detail projection paired with its live event summary for list & cancel views.
+ */
+export interface BookingWithEventSummary {
+  id: string;
+  tickets: number;
+  totalInPaise: number;
+  status: BookingStatus;
+  bookedAt: Date;
+  cancelledAt: Date | null;
+  event: MyBookingEventSummary;
+}
+
+/**
  * Normalized input passed into BookingRepository.bookTickets.
  */
 export interface CreateBookingRepositoryInput {
@@ -40,8 +64,41 @@ export interface CreateBookingRepositoryInput {
 }
 
 /**
+ * Query parameters passed to BookingOperationsRepository.findByUserId.
+ */
+export interface BookingListQuery {
+  userId: string;
+  limit: number;
+}
+
+/**
+ * Result returned by BookingOperationsRepository.findByUserId.
+ */
+export interface BookingListResult {
+  bookings: BookingWithEventSummary[];
+  truncated: boolean;
+}
+
+/**
+ * Input passed into BookingOperationsRepository.cancelBooking.
+ */
+export interface CancelBookingRepositoryInput {
+  bookingId: string;
+  userId: string;
+  cancelledAt: Date;
+}
+
+/**
  * Persistence contract used by BookingsService (write-first transactional booking).
  */
 export interface BookingRepository {
   bookTickets(input: CreateBookingRepositoryInput): Promise<BookingWithEvent>;
+}
+
+/**
+ * Persistence contract for listing caller bookings and atomic transactional cancellation.
+ */
+export interface BookingOperationsRepository {
+  findByUserId(query: BookingListQuery): Promise<BookingListResult>;
+  cancelBooking(input: CancelBookingRepositoryInput): Promise<BookingWithEventSummary>;
 }

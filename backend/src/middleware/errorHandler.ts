@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError, NotFoundError, type ErrorResponse } from '../errors/AppError';
 import {
+  AlreadyCancelledError,
+  BookingNotFoundError,
   BookingUserNotFoundError,
   DuplicateEventCodeError,
   EventAlreadyStartedError,
@@ -131,6 +133,24 @@ export const errorHandler = (
       statusCode: 401,
       code: 'UNAUTHORIZED',
       message: 'Unauthorized',
+    });
+    return;
+  }
+
+  if (err instanceof BookingNotFoundError) {
+    sendError(res, {
+      statusCode: 404,
+      code: 'NOT_FOUND',
+      message: err.message,
+    });
+    return;
+  }
+
+  if (err instanceof AlreadyCancelledError) {
+    sendError(res, {
+      statusCode: 409,
+      code: 'ALREADY_CANCELLED',
+      message: err.message,
     });
     return;
   }

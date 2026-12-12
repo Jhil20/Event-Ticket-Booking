@@ -67,6 +67,7 @@ export const bootstrapServer = async (
   const bookingRepository = new PrismaBookingRepository(prisma);
   const bookingsService = new BookingsService({
     bookingRepository,
+    bookingOperationsRepository: bookingRepository,
     clock: systemClock,
   });
 

@@ -14,6 +14,7 @@ import { authenticate, failClosedTokenVerifier } from './middleware/authenticate
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { requireRole } from './middleware/requireRole';
 import { createAuthRouter } from './routes/authRoutes';
+import { createBookingsRouter } from './routes/bookingRoutes';
 import { createEventsRouter } from './routes/eventRoutes';
 import type { Clock } from './utils/clock';
 
@@ -64,15 +65,16 @@ export const createApp = (deps: AppDependencies): Express => {
     );
   }
 
-  if (deps.eventsService || deps.eventQueryService || deps.bookingsService) {
+  const bookingsController = deps.bookingsService
+    ? new BookingsController(deps.bookingsService)
+    : undefined;
+
+  if (deps.eventsService || deps.eventQueryService || bookingsController) {
     const eventsController = deps.eventsService
       ? new EventsController(deps.eventsService)
       : undefined;
     const eventQueryController = deps.eventQueryService
       ? new EventQueryController(deps.eventQueryService)
-      : undefined;
-    const bookingsController = deps.bookingsService
-      ? new BookingsController(deps.bookingsService)
       : undefined;
     apiRouter.use(
       '/events',
@@ -81,6 +83,13 @@ export const createApp = (deps: AppDependencies): Express => {
         tokenVerifier,
         deps.tokenRevocationStore,
       ),
+    );
+  }
+
+  if (bookingsController) {
+    apiRouter.use(
+      '/bookings',
+      createBookingsRouter(bookingsController, tokenVerifier, deps.tokenRevocationStore),
     );
   }
 

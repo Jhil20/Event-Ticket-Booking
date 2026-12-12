@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { MAX_TICKETS_PER_BOOKING } from './bookingConstants';
+import { MAX_BOOKING_QUERY_LIMIT, MAX_TICKETS_PER_BOOKING } from './bookingConstants';
 
-export { MAX_TICKETS_PER_BOOKING };
+export { MAX_BOOKING_QUERY_LIMIT, MAX_TICKETS_PER_BOOKING };
 
 const strictObjectError = (issue: { code?: string }): string | undefined =>
   issue.code === 'invalid_type' ? 'Request body must be a JSON object' : undefined;
@@ -25,3 +25,24 @@ export const bookTicketsSchema = z.strictObject(
 );
 
 export type BookTicketsBody = z.infer<typeof bookTicketsSchema>;
+
+/**
+ * Strict route parameter schema validating booking UUIDs.
+ */
+export const bookingIdParamSchema = z.strictObject({
+  id: z.uuid({ error: 'Invalid booking ID format' }),
+});
+
+export type BookingIdParams = z.infer<typeof bookingIdParamSchema>;
+
+/**
+ * Strict optional empty-object body schema for POST /api/bookings/:id/cancel.
+ */
+export const cancelBookingBodySchema = z.strictObject({}, { error: strictObjectError }).optional();
+
+export type CancelBookingBody = z.infer<typeof cancelBookingBodySchema>;
+
+/**
+ * Strict empty query-parameter schema for booking endpoints accepting no filters.
+ */
+export const emptyBookingQuerySchema = z.strictObject({});

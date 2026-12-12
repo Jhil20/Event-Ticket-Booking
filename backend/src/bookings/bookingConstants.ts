@@ -1,1 +1,2 @@
 export const MAX_TICKETS_PER_BOOKING = 10;
+export const MAX_BOOKING_QUERY_LIMIT = 500;

@@ -117,3 +117,29 @@ export class BookingUserNotFoundError extends Error {
     this.userId = userId;
   }
 }
+
+/**
+ * Pure domain error thrown when a booking does not exist or is not owned by the caller.
+ */
+export class BookingNotFoundError extends Error {
+  public readonly bookingId?: string;
+
+  constructor(bookingId?: string, message = 'Booking not found') {
+    super(message);
+    this.name = new.target.name;
+    this.bookingId = bookingId;
+  }
+}
+
+/**
+ * Pure domain error thrown when attempting to cancel an already cancelled booking.
+ */
+export class AlreadyCancelledError extends Error {
+  public readonly bookingId?: string;
+
+  constructor(bookingId?: string, message = 'Booking is already cancelled') {
+    super(message);
+    this.name = new.target.name;
+    this.bookingId = bookingId;
+  }
+}
