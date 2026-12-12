@@ -15,7 +15,8 @@
     "test:coverage": "jest --coverage",
     "prisma:generate": "prisma generate",
     "prisma:migrate:dev": "prisma migrate dev",
-    "prisma:migrate:test": "tsx scripts/migrateTestDb.ts"
+    "prisma:migrate:test": "tsx scripts/migrateTestDb.ts",
+    "seed:admin": "tsx scripts/seedAdmin.ts"
   },
   "keywords": [],
   "author": "",

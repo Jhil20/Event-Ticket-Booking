@@ -30,9 +30,17 @@ export interface CreateUserInput {
 }
 
 /**
- * Persistence contract for user lookup and creation.
+ * Persistence contract for standard user lookup and registration.
  */
 export interface UserRepository {
   findByEmail(email: string): Promise<UserRecord | null>;
   create(input: CreateUserInput): Promise<UserRecord>;
+}
+
+/**
+ * Isolated persistence contract used exclusively by the admin seed workflow.
+ */
+export interface SeedUserRepository {
+  findByEmail(email: string): Promise<UserRecord | null>;
+  createAdmin(input: CreateUserInput): Promise<UserRecord>;
 }

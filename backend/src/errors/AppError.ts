@@ -41,6 +41,15 @@ export class UnauthorizedError extends AppError {
 }
 
 /**
+ * Authorization failure mapped to HTTP 403.
+ */
+export class ForbiddenError extends AppError {
+  constructor(message = 'Forbidden', code = 'FORBIDDEN') {
+    super(403, code, message);
+  }
+}
+
+/**
  * Unmatched route or missing resource error mapped to HTTP 404.
  */
 export class NotFoundError extends AppError {

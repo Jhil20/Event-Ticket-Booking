@@ -6,6 +6,7 @@ import { BcryptPasswordHasher } from './auth/bcryptPasswordHasher';
 import { JwtTokenService } from './auth/jwtTokenService';
 import { loadConfig, parseConfig, type AppConfig } from './config/env';
 import { createDatabaseClient, createPrismaClient } from './db/prisma';
+import { PrismaTokenRevocationStore } from './repositories/prismaTokenRevocationStore';
 import { PrismaUserRepository } from './repositories/prismaUserRepository';
 import { systemClock } from './utils/clock';
 
@@ -33,20 +34,28 @@ export const bootstrapServer = async (
     throw err;
   }
 
+  const tokenService = new JwtTokenService({
+    secret: config.jwtSecret,
+    expiresIn: config.jwtExpiresIn,
+    clock: systemClock,
+  });
+
+  const tokenRevocationStore = new PrismaTokenRevocationStore(prisma);
+
   const authService = new AuthService({
     userRepository: new PrismaUserRepository(prisma),
     passwordHasher: new BcryptPasswordHasher(),
-    tokenService: new JwtTokenService({
-      secret: config.jwtSecret,
-      expiresIn: config.jwtExpiresIn,
-      clock: systemClock,
-    }),
+    tokenService,
+    tokenRevocationStore,
+    reservedAdminEmail: config.adminEmail,
   });
 
   const app = createApp({
     db: createDatabaseClient(prisma),
     clock: systemClock,
     authService,
+    tokenVerifier: tokenService,
+    tokenRevocationStore,
   });
 
   const listenFn =

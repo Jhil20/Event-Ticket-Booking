@@ -1,6 +1,6 @@
 import path from 'node:path';
 import dotenv from 'dotenv';
-import { parseConfig } from '../src/config/env';
+import { parseConfig, parseSeedConfig } from '../src/config/env';
 import { bootstrapServer } from '../src/server';
 
 describe('Environment configuration and startup validation', () => {
@@ -222,5 +222,83 @@ describe('Environment configuration and startup validation', () => {
     expect(config.databaseUrl).toContain('ticket_booking');
     expect(config.jwtSecret.length).toBeGreaterThan(0);
     expect(config.jwtExpiresIn).toBe('1h');
+    expect(config.adminEmail).toBe('admin@example.com');
+
+    const seedConfig = parseSeedConfig(parsed);
+    expect(seedConfig.adminEmail).toBe('admin@example.com');
+    expect(seedConfig.adminPassword.length).toBeGreaterThan(0);
+    expect(seedConfig.databaseUrl).toContain('ticket_booking');
+  });
+
+  it('parseConfig normalizes optional ADMIN_EMAIL when present and rejects malformed values', () => {
+    const withAdminEmail = parseConfig({
+      DATABASE_URL: validDevUrl,
+      JWT_SECRET: validJwtSecret,
+      JWT_EXPIRES_IN: validJwtExpiresIn,
+      ADMIN_EMAIL: '  Admin@Example.COM  ',
+    });
+    expect(withAdminEmail.adminEmail).toBe('admin@example.com');
+
+    const withBlankAdminEmail = parseConfig({
+      DATABASE_URL: validDevUrl,
+      JWT_SECRET: validJwtSecret,
+      JWT_EXPIRES_IN: validJwtExpiresIn,
+      ADMIN_EMAIL: '   ',
+    });
+    expect(withBlankAdminEmail.adminEmail).toBeUndefined();
+
+    expect(() =>
+      parseConfig({
+        DATABASE_URL: validDevUrl,
+        JWT_SECRET: validJwtSecret,
+        JWT_EXPIRES_IN: validJwtExpiresIn,
+        ADMIN_EMAIL: 'not-an-email',
+      }),
+    ).toThrow(/ADMIN_EMAIL/);
+  });
+
+  it('parseSeedConfig validates ADMIN_EMAIL, ADMIN_PASSWORD (without trimming), and _test guard', () => {
+    const parsedSeed = parseSeedConfig({
+      NODE_ENV: 'test',
+      DATABASE_URL: validTestUrl,
+      ADMIN_EMAIL: '  Root.Admin@Example.COM ',
+      ADMIN_PASSWORD: '  AdminPass123!  ',
+    });
+
+    expect(parsedSeed).toEqual({
+      nodeEnv: 'test',
+      databaseUrl: validTestUrl,
+      adminEmail: 'root.admin@example.com',
+      adminPassword: '  AdminPass123!  ',
+    });
+
+    for (const badEmail of [undefined, '', '   ', 'invalid-email']) {
+      expect(() =>
+        parseSeedConfig({
+          DATABASE_URL: validDevUrl,
+          ADMIN_EMAIL: badEmail,
+          ADMIN_PASSWORD: 'AdminPassword123!',
+        }),
+      ).toThrow(/ADMIN_EMAIL/);
+    }
+
+    for (const badPassword of [undefined, '', '   ', 'a'.repeat(73)]) {
+      expect(() =>
+        parseSeedConfig({
+          DATABASE_URL: validDevUrl,
+          ADMIN_EMAIL: 'admin@example.com',
+          ADMIN_PASSWORD: badPassword,
+        }),
+      ).toThrow(/ADMIN_PASSWORD/);
+    }
+
+    expect(() =>
+      parseSeedConfig({
+        NODE_ENV: 'test',
+        DATABASE_URL: validDevUrl,
+        ADMIN_EMAIL: 'admin@example.com',
+        ADMIN_PASSWORD: 'AdminPassword123!',
+      }),
+    ).toThrow(/_test/);
   });
 });

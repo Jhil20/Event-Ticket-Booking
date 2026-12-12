@@ -1,5 +1,6 @@
 import { AuthService } from '../src/auth/authService';
 import type { PasswordHasher } from '../src/auth/passwordHasher';
+import { hashAuthToken, InMemoryTokenRevocationStore } from '../src/auth/tokenRevocationStore';
 import type { AuthTokenPayload, TokenService, VerifiedAuthToken } from '../src/auth/tokenService';
 import { ConflictError, UnauthorizedError } from '../src/errors/AppError';
 import type {
@@ -206,6 +207,59 @@ describe('AuthService (unit tests with mocked interfaces)', () => {
       });
 
       expect(mocks.sign).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reservedAdminEmail and logout', () => {
+    it('rejects registering the reserved admin email without querying or writing users', async () => {
+      const findByEmail = jest.fn<Promise<UserRecord | null>, [string]>();
+      const create = jest.fn<Promise<UserRecord>, [CreateUserInput]>();
+      const hash = jest.fn<Promise<string>, [string]>();
+      const authService = new AuthService({
+        userRepository: { findByEmail, create },
+        passwordHasher: { hash, verify: async () => false },
+        tokenService: {
+          sign: () => 'unused',
+          verify: () => ({ sub: 'id', role: 'USER', iat: 1, exp: 2 }),
+        },
+        reservedAdminEmail: '  Admin@Example.COM  ',
+      });
+
+      await expect(
+        authService.register({ email: 'admin@example.com', password: 'Password123!' }),
+      ).rejects.toThrow(ConflictError);
+
+      expect(findByEmail).not.toHaveBeenCalled();
+      expect(hash).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('logout hashes verified token and records expiration in TokenRevocationStore', async () => {
+      const revocationStore = new InMemoryTokenRevocationStore();
+      const verifyToken = jest.fn<VerifiedAuthToken, [string]>().mockReturnValue({
+        sub: '550e8400-e29b-41d4-a716-446655440000',
+        role: 'USER',
+        iat: 1000,
+        exp: 4600,
+      });
+      const authService = new AuthService({
+        userRepository: {
+          findByEmail: async () => null,
+          create: async () => {
+            throw new Error('unused');
+          },
+        },
+        passwordHasher: { hash: async () => 'h', verify: async () => false },
+        tokenService: { sign: () => 'unused', verify: verifyToken },
+        tokenRevocationStore: revocationStore,
+      });
+
+      await authService.logout('sample.jwt.token');
+
+      expect(verifyToken).toHaveBeenCalledWith('sample.jwt.token');
+      await expect(revocationStore.isRevoked(hashAuthToken('sample.jwt.token'))).resolves.toBe(
+        true,
+      );
     });
   });
 });

@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import type { LoginBody, RegisterBody } from '../auth/authSchemas';
 import type { AuthService } from '../auth/authService';
+import { UnauthorizedError } from '../errors/AppError';
+import { extractBearerToken, UNAUTHENTICATED_MESSAGE } from '../middleware/authenticate';
 import type { PublicUser, UserRole } from '../repositories/userRepository';
 
 export interface SerializedUser {
@@ -45,6 +47,31 @@ export class AuthController {
     res.status(200).json({
       token: result.token,
       user: serializeUser(result.user),
+    });
+  };
+
+  /**
+   * Handles GET /api/auth/me.
+   */
+  me = (req: Request, res: Response): void => {
+    if (!req.user) {
+      throw new UnauthorizedError(UNAUTHENTICATED_MESSAGE);
+    }
+
+    res.status(200).json({
+      user: req.user,
+    });
+  };
+
+  /**
+   * Handles POST /api/auth/logout.
+   */
+  logout = async (req: Request, res: Response): Promise<void> => {
+    const token = extractBearerToken(req.get('authorization'));
+    await this.authService.logout(token);
+
+    res.status(200).json({
+      message: 'Logged out successfully',
     });
   };
 }

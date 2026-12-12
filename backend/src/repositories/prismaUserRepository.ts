@@ -1,6 +1,12 @@
 import { Prisma, type PrismaClient, type User as PrismaUser } from '@prisma/client';
 import { ConflictError } from '../errors/AppError';
-import type { CreateUserInput, UserRecord, UserRepository } from './userRepository';
+import type {
+  CreateUserInput,
+  SeedUserRepository,
+  UserRecord,
+  UserRepository,
+  UserRole,
+} from './userRepository';
 
 const toUserRecord = (user: PrismaUser): UserRecord => ({
   id: user.id,
@@ -14,9 +20,9 @@ const isUniqueConstraintError = (err: unknown): boolean =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
 /**
- * PostgreSQL-backed UserRepository implemented with PrismaClient.
+ * PostgreSQL-backed UserRepository and SeedUserRepository implemented with PrismaClient.
  */
-export class PrismaUserRepository implements UserRepository {
+export class PrismaUserRepository implements UserRepository, SeedUserRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findByEmail(email: string): Promise<UserRecord | null> {
@@ -27,12 +33,13 @@ export class PrismaUserRepository implements UserRepository {
     return user ? toUserRecord(user) : null;
   }
 
-  async create(input: CreateUserInput): Promise<UserRecord> {
+  private async insertUser(input: CreateUserInput, role?: UserRole): Promise<UserRecord> {
     try {
       const created = await this.prisma.user.create({
         data: {
           email: input.email,
           passwordHash: input.passwordHash,
+          ...(role !== undefined ? { role } : {}),
         },
       });
 
@@ -43,5 +50,13 @@ export class PrismaUserRepository implements UserRepository {
       }
       throw err;
     }
+  }
+
+  async create(input: CreateUserInput): Promise<UserRecord> {
+    return this.insertUser(input);
+  }
+
+  async createAdmin(input: CreateUserInput): Promise<UserRecord> {
+    return this.insertUser(input, 'ADMIN');
   }
 }

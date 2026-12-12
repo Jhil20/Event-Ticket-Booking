@@ -1,6 +1,7 @@
 import { ConflictError, UnauthorizedError } from '../errors/AppError';
 import type { PublicUser, UserRecord, UserRepository } from '../repositories/userRepository';
 import type { PasswordHasher } from './passwordHasher';
+import { hashAuthToken, type TokenRevocationStore } from './tokenRevocationStore';
 import type { TokenService } from './tokenService';
 
 export interface RegisterInput {
@@ -22,6 +23,8 @@ export interface AuthServiceDependencies {
   userRepository: UserRepository;
   passwordHasher: PasswordHasher;
   tokenService: TokenService;
+  tokenRevocationStore?: TokenRevocationStore;
+  reservedAdminEmail?: string;
 }
 
 // Precomputed dummy bcrypt hash used when an email is unknown to reduce timing differences.
@@ -43,11 +46,17 @@ export class AuthService {
   private readonly userRepository: UserRepository;
   private readonly passwordHasher: PasswordHasher;
   private readonly tokenService: TokenService;
+  private readonly tokenRevocationStore?: TokenRevocationStore;
+  private readonly reservedAdminEmail?: string;
 
   constructor(deps: AuthServiceDependencies) {
     this.userRepository = deps.userRepository;
     this.passwordHasher = deps.passwordHasher;
     this.tokenService = deps.tokenService;
+    this.tokenRevocationStore = deps.tokenRevocationStore;
+    this.reservedAdminEmail = deps.reservedAdminEmail
+      ? normalizeEmail(deps.reservedAdminEmail)
+      : undefined;
   }
 
   /**
@@ -55,6 +64,10 @@ export class AuthService {
    */
   async register(input: RegisterInput): Promise<PublicUser> {
     const email = normalizeEmail(input.email);
+
+    if (this.reservedAdminEmail && email === this.reservedAdminEmail) {
+      throw new ConflictError('An account with this email already exists');
+    }
 
     const existingUser = await this.userRepository.findByEmail(email);
     if (existingUser) {
@@ -96,5 +109,17 @@ export class AuthService {
       token,
       user: toPublicUser(user),
     };
+  }
+
+  /**
+   * Revokes a verified authentication token so subsequent requests reject it until expiry.
+   */
+  async logout(token: string): Promise<void> {
+    if (!this.tokenRevocationStore) {
+      throw new Error('Token revocation store is not configured');
+    }
+
+    const verified = this.tokenService.verify(token);
+    await this.tokenRevocationStore.revoke(hashAuthToken(token), new Date(verified.exp * 1000));
   }
 }

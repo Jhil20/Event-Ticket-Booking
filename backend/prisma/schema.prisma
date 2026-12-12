@@ -21,3 +21,12 @@ model User {
 
   @@map("users")
 }
+
+model RevokedToken {
+  tokenHash String   @id @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  revokedAt DateTime @default(now()) @map("revoked_at")
+
+  @@index([expiresAt])
+  @@map("revoked_tokens")
+}

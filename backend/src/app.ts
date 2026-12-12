@@ -1,8 +1,12 @@
 import express, { Router, type Express, type Request, type Response } from 'express';
 import type { AuthService } from './auth/authService';
+import type { TokenRevocationStore } from './auth/tokenRevocationStore';
+import type { TokenVerifier } from './auth/tokenService';
 import { AuthController } from './controllers/authController';
 import type { DatabaseClient } from './db/prisma';
+import { authenticate, failClosedTokenVerifier } from './middleware/authenticate';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { requireRole } from './middleware/requireRole';
 import { createAuthRouter } from './routes/authRoutes';
 import type { Clock } from './utils/clock';
 
@@ -13,6 +17,8 @@ export interface AppDependencies {
   db: DatabaseClient;
   clock: Clock;
   authService?: AuthService;
+  tokenVerifier?: TokenVerifier;
+  tokenRevocationStore?: TokenRevocationStore;
   testRouter?: Router;
 }
 
@@ -22,21 +28,30 @@ export interface AppDependencies {
 export const createApp = (deps: AppDependencies): Express => {
   const app = express();
   const apiRouter = Router();
+  const tokenVerifier = deps.tokenVerifier ?? failClosedTokenVerifier;
 
   app.use(express.json());
 
-  apiRouter.get('/health', async (_req: Request, res: Response): Promise<void> => {
-    await deps.db.ping();
-    res.status(200).json({
-      status: 'ok',
-      database: 'up',
-      timestamp: deps.clock.now().toISOString(),
-    });
-  });
+  apiRouter.get(
+    '/health',
+    authenticate(tokenVerifier, deps.tokenRevocationStore),
+    requireRole('ADMIN'),
+    async (_req: Request, res: Response): Promise<void> => {
+      await deps.db.ping();
+      res.status(200).json({
+        status: 'ok',
+        database: 'up',
+        timestamp: deps.clock.now().toISOString(),
+      });
+    },
+  );
 
   if (deps.authService) {
     const authController = new AuthController(deps.authService);
-    apiRouter.use('/auth', createAuthRouter(authController));
+    apiRouter.use(
+      '/auth',
+      createAuthRouter(authController, tokenVerifier, deps.tokenRevocationStore),
+    );
   }
 
   if (deps.testRouter) {

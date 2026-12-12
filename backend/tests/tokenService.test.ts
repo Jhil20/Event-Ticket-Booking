@@ -115,4 +115,52 @@ describe('UnauthorizedError and JwtTokenService', () => {
     });
     expect(() => tokenService.verify(invalidRoleToken)).toThrow(UnauthorizedError);
   });
+
+  it('assigns unique jti per sign call and validates all JWT header, timing, and claim parameters', () => {
+    const fixedDate = new Date('2026-12-12T10:00:00.000Z');
+    const fixedClock: Clock = { now: () => fixedDate };
+    const iat = Math.floor(fixedDate.getTime() / 1000);
+    const tokenService = new JwtTokenService({
+      secret,
+      expiresIn: '1h',
+      clock: fixedClock,
+    });
+
+    const tokenA = tokenService.sign({ sub: userId, role: 'USER' });
+    const tokenB = tokenService.sign({ sub: userId, role: 'USER' });
+    expect(tokenA).not.toBe(tokenB);
+
+    const decodedA = jwt.verify(tokenA, secret, {
+      algorithms: ['HS256'],
+      clockTimestamp: iat,
+    }) as jwt.JwtPayload;
+    expect(typeof decodedA.jti).toBe('string');
+    expect((decodedA.jti ?? '').length).toBeGreaterThan(0);
+
+    const noExp = jwt.sign({ sub: userId, role: 'USER', iat }, secret, {
+      algorithm: 'HS256',
+    });
+    expect(() => tokenService.verify(noExp)).toThrow(UnauthorizedError);
+
+    const expBeforeIat = jwt.sign(
+      { sub: userId, role: 'USER', iat: iat + 100, exp: iat + 50 },
+      secret,
+      {
+        algorithm: 'HS256',
+      },
+    );
+    expect(() => tokenService.verify(expBeforeIat)).toThrow(UnauthorizedError);
+
+    const blankSub = jwt.sign({ sub: '   ', role: 'USER', iat, exp: iat + 3600 }, secret, {
+      algorithm: 'HS256',
+    });
+    expect(() => tokenService.verify(blankSub)).toThrow(UnauthorizedError);
+
+    const blankJti = jwt.sign(
+      { sub: userId, role: 'USER', iat, exp: iat + 3600, jti: '  ' },
+      secret,
+      { algorithm: 'HS256' },
+    );
+    expect(() => tokenService.verify(blankJti)).toThrow(UnauthorizedError);
+  });
 });

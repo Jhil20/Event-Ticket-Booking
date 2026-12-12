@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError } from '../errors/AppError';
 import type { Clock } from '../utils/clock';
@@ -21,6 +22,9 @@ const parseJwtExpiresIn = (raw: string): JwtExpiresInValue => {
   }
   throw new Error('Invalid JWT_EXPIRES_IN duration format');
 };
+
+const isCompleteJwt = (value: jwt.Jwt | jwt.JwtPayload | string): value is jwt.Jwt =>
+  typeof value === 'object' && value !== null && 'header' in value && 'payload' in value;
 
 /**
  * HS256 JWT token generator and verifier built with jsonwebtoken.
@@ -54,6 +58,7 @@ export class JwtTokenService implements TokenService {
     return jwt.sign(claims, this.secret, {
       algorithm: 'HS256',
       expiresIn: this.expiresIn,
+      jwtid: randomUUID(),
     });
   }
 
@@ -64,31 +69,48 @@ export class JwtTokenService implements TokenService {
 
     const clockTimestamp = this.clock ? Math.floor(this.clock.now().getTime() / 1000) : undefined;
 
-    let decoded: string | jwt.JwtPayload;
+    let decodedJwt: jwt.Jwt | jwt.JwtPayload | string;
     try {
-      decoded = jwt.verify(token, this.secret, {
+      decodedJwt = jwt.verify(token, this.secret, {
         algorithms: ['HS256'],
+        complete: true,
         ...(clockTimestamp !== undefined ? { clockTimestamp } : {}),
       });
     } catch {
       throw new UnauthorizedError('Invalid or expired token');
     }
 
-    if (typeof decoded !== 'object' || decoded === null) {
+    if (!isCompleteJwt(decodedJwt)) {
       throw new UnauthorizedError('Invalid token payload');
     }
 
-    const sub = decoded.sub;
-    const role = decoded['role'];
-    const iat = decoded.iat;
-    const exp = decoded.exp;
+    const { header, payload } = decodedJwt;
+    if (header.alg !== 'HS256' || (header.typ !== undefined && header.typ !== 'JWT')) {
+      throw new UnauthorizedError('Invalid token header');
+    }
+
+    if (typeof payload !== 'object' || payload === null) {
+      throw new UnauthorizedError('Invalid token payload');
+    }
+
+    const sub = payload.sub;
+    const role = payload['role'];
+    const iat = payload.iat;
+    const exp = payload.exp;
+    const nbf = payload.nbf;
+    const jti = payload.jti;
 
     if (
       typeof sub !== 'string' ||
-      sub.length === 0 ||
+      sub.trim().length === 0 ||
       (role !== 'USER' && role !== 'ADMIN') ||
       typeof iat !== 'number' ||
-      typeof exp !== 'number'
+      !Number.isFinite(iat) ||
+      typeof exp !== 'number' ||
+      !Number.isFinite(exp) ||
+      exp <= iat ||
+      (nbf !== undefined && (typeof nbf !== 'number' || !Number.isFinite(nbf))) ||
+      (jti !== undefined && (typeof jti !== 'string' || jti.trim().length === 0))
     ) {
       throw new UnauthorizedError('Invalid token claims');
     }
