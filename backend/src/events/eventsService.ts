@@ -1,6 +1,7 @@
 import { ConflictError, NotFoundError, ValidationError } from '../errors/AppError';
 import {
   EventAlreadyStartedError,
+  EventHasBookingsError,
   EventNotFoundError,
   SeatLimitExceededError,
 } from '../errors/domainErrors';
@@ -113,12 +114,22 @@ export class EventsService {
   }
 
   /**
-   * Deletes an existing event by ID or throws NotFoundError if absent.
+   * Deletes an existing event by ID or throws NotFoundError / ConflictError if booked.
    */
   async delete(id: string): Promise<void> {
-    const deleted = await this.eventRepository.delete(id);
-    if (!deleted) {
-      throw new NotFoundError('Event not found');
+    try {
+      const deleted = await this.eventRepository.delete(id);
+      if (!deleted) {
+        throw new NotFoundError('Event not found');
+      }
+    } catch (err: unknown) {
+      if (err instanceof EventHasBookingsError) {
+        throw new ConflictError(
+          'Cannot delete an event with existing bookings',
+          'EVENT_HAS_BOOKINGS',
+        );
+      }
+      throw err;
     }
   }
 

@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import type { TokenRevocationStore } from '../auth/tokenRevocationStore';
 import type { TokenVerifier } from '../auth/tokenService';
+import type { BookingsController } from '../controllers/bookingsController';
 import type { EventQueryController } from '../controllers/eventQueryController';
 import type { EventsController } from '../controllers/eventsController';
+import { bookTicketsSchema } from '../bookings/bookingSchemas';
 import { eventSearchQuerySchema, listEventsQuerySchema } from '../events/eventQuerySchemas';
 import {
   addSeatsSchema,
@@ -17,6 +19,7 @@ import { validateBody, validateParams, validateQuery } from '../middleware/valid
 export interface EventsRouterControllers {
   eventsController?: EventsController;
   eventQueryController?: EventQueryController;
+  bookingsController?: BookingsController;
 }
 
 /**
@@ -76,6 +79,16 @@ export const createEventsRouter = (
       requireAdmin,
       validateParams(eventIdParamSchema),
       controllers.eventsController.delete,
+    );
+  }
+
+  if (controllers.bookingsController) {
+    router.post(
+      '/:id/book',
+      requireAuth,
+      validateParams(eventIdParamSchema),
+      validateBody(bookTicketsSchema),
+      controllers.bookingsController.book,
     );
   }
 

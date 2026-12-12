@@ -49,3 +49,71 @@ export class SeatLimitExceededError extends Error {
     this.eventId = eventId;
   }
 }
+
+/**
+ * Pure domain error thrown when attempting to book an event that has already started.
+ */
+export class EventStartedError extends Error {
+  public readonly eventId?: string;
+
+  constructor(
+    eventId?: string,
+    message = 'Cannot book tickets for an event that has already started',
+  ) {
+    super(message);
+    this.name = new.target.name;
+    this.eventId = eventId;
+  }
+}
+
+/**
+ * Pure domain error thrown when an event has seats left, but fewer than requested.
+ */
+export class InsufficientSeatsError extends Error {
+  public readonly eventId?: string;
+
+  constructor(eventId?: string, message = 'Not enough seats available for this booking') {
+    super(message);
+    this.name = new.target.name;
+    this.eventId = eventId;
+  }
+}
+
+/**
+ * Pure domain error thrown when an event has zero seats available.
+ */
+export class SoldOutError extends Error {
+  public readonly eventId?: string;
+
+  constructor(eventId?: string, message = 'Event is sold out') {
+    super(message);
+    this.name = new.target.name;
+    this.eventId = eventId;
+  }
+}
+
+/**
+ * Pure domain error thrown when deleting an event that still has associated bookings.
+ */
+export class EventHasBookingsError extends Error {
+  public readonly eventId?: string;
+
+  constructor(eventId?: string, message = 'Cannot delete an event with existing bookings') {
+    super(message);
+    this.name = new.target.name;
+    this.eventId = eventId;
+  }
+}
+
+/**
+ * Pure domain error thrown when booking persistence rejects a missing user foreign key.
+ */
+export class BookingUserNotFoundError extends Error {
+  public readonly userId?: string;
+
+  constructor(userId?: string, message = 'Unauthorized') {
+    super(message);
+    this.name = new.target.name;
+    this.userId = userId;
+  }
+}

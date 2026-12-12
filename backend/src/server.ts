@@ -5,9 +5,11 @@ import { AuthService } from './auth/authService';
 import { BcryptPasswordHasher } from './auth/bcryptPasswordHasher';
 import { JwtTokenService } from './auth/jwtTokenService';
 import { loadConfig, parseConfig, type AppConfig } from './config/env';
+import { BookingsService } from './bookings/bookingsService';
 import { createDatabaseClient, createPrismaClient } from './db/prisma';
 import { EventsService } from './events/eventsService';
 import { EventQueryService } from './events/eventQueryService';
+import { PrismaBookingRepository } from './repositories/prismaBookingRepository';
 import { PrismaEventRepository } from './repositories/prismaEventRepository';
 import { PrismaTokenRevocationStore } from './repositories/prismaTokenRevocationStore';
 import { PrismaUserRepository } from './repositories/prismaUserRepository';
@@ -62,6 +64,11 @@ export const bootstrapServer = async (
     eventRepository,
     clock: systemClock,
   });
+  const bookingRepository = new PrismaBookingRepository(prisma);
+  const bookingsService = new BookingsService({
+    bookingRepository,
+    clock: systemClock,
+  });
 
   const app = createApp({
     db: createDatabaseClient(prisma),
@@ -69,6 +76,7 @@ export const bootstrapServer = async (
     authService,
     eventsService,
     eventQueryService,
+    bookingsService,
     tokenVerifier: tokenService,
     tokenRevocationStore,
   });

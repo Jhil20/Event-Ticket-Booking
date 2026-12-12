@@ -1,0 +1,27 @@
+import { z } from 'zod';
+import { MAX_TICKETS_PER_BOOKING } from './bookingConstants';
+
+export { MAX_TICKETS_PER_BOOKING };
+
+const strictObjectError = (issue: { code?: string }): string | undefined =>
+  issue.code === 'invalid_type' ? 'Request body must be a JSON object' : undefined;
+
+const ticketsCountError = `tickets must be a whole number between 1 and ${MAX_TICKETS_PER_BOOKING}`;
+
+const ticketsCountSchema = z
+  .number({ error: ticketsCountError })
+  .int({ error: ticketsCountError })
+  .min(1, { error: ticketsCountError })
+  .max(MAX_TICKETS_PER_BOOKING, { error: ticketsCountError });
+
+/**
+ * Strict validation schema for POST /api/events/:id/book.
+ */
+export const bookTicketsSchema = z.strictObject(
+  {
+    tickets: ticketsCountSchema,
+  },
+  { error: strictObjectError },
+);
+
+export type BookTicketsBody = z.infer<typeof bookTicketsSchema>;

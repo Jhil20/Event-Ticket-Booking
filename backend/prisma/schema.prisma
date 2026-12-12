@@ -13,11 +13,12 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  role         Role     @default(USER)
-  createdAt    DateTime @default(now()) @map("created_at")
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         Role      @default(USER)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  bookings     Booking[]
 
   @@map("users")
 }
@@ -50,7 +51,33 @@ model Event {
   seatsAvailable Int           @map("seats_available")
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  bookings       Booking[]
 
   @@index([startsAt])
   @@map("events")
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+// Enforced in PostgreSQL via CHECK constraints bookings_tickets_positive_check (>= 1)
+// and bookings_total_in_paise_non_negative_check (>= 0)
+model Booking {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  eventId      String        @map("event_id") @db.Uuid
+  tickets      Int
+  totalInPaise Int           @map("total_in_paise")
+  status       BookingStatus @default(CONFIRMED)
+  bookedAt     DateTime      @map("booked_at") @db.Timestamptz(3)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([eventId])
+  @@map("bookings")
 }

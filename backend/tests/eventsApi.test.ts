@@ -110,7 +110,9 @@ describe('M4 Events Management HTTP & PostgreSQL Integration', () => {
 
   beforeEach(async () => {
     currentNow = new Date('2026-12-12T10:00:00.000Z');
+    await prisma.booking.deleteMany();
     await prisma.event.deleteMany();
+    await prisma.user.deleteMany();
     await prisma.revokedToken.deleteMany();
 
     adminToken = tokenService.sign({
@@ -124,7 +126,9 @@ describe('M4 Events Management HTTP & PostgreSQL Integration', () => {
   });
 
   afterAll(async () => {
+    await prisma.booking.deleteMany();
     await prisma.event.deleteMany();
+    await prisma.user.deleteMany();
     await prisma.revokedToken.deleteMany();
     await prisma.$disconnect();
   });
@@ -882,6 +886,47 @@ describe('M4 Events Management HTTP & PostgreSQL Integration', () => {
         .send(validPayload({ code: 'DEL-1' }));
       expect(reuseRes.status).toBe(201);
       expect((reuseRes.body as EventSuccessBody).event.id).not.toBe(event1.id);
+    });
+
+    it('47 (M7 #76): deleting an event that has bookings returns 409 EVENT_HAS_BOOKINGS and removes nothing', async () => {
+      const app = buildApp();
+      const createRes = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(validPayload({ code: 'HAS-BOOKINGS' }));
+      expect(createRes.status).toBe(201);
+      const event = (createRes.body as EventSuccessBody).event;
+
+      const booker = await prisma.user.create({
+        data: {
+          email: 'm4-test47-booker@example.com',
+          passwordHash: '$2b$10$dummyhashvalueforintegrationtests123456789012345678',
+          role: 'USER',
+        },
+      });
+      const booking = await prisma.booking.create({
+        data: {
+          userId: booker.id,
+          eventId: event.id,
+          tickets: 2,
+          totalInPaise: 500000,
+          status: 'CONFIRMED',
+          bookedAt: currentNow,
+        },
+      });
+
+      const delRes = await request(app)
+        .delete(`/api/events/${event.id}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(delRes.status).toBe(409);
+      expect(delRes.body).toEqual({
+        statusCode: 409,
+        code: 'EVENT_HAS_BOOKINGS',
+        message: 'Cannot delete an event with existing bookings',
+      });
+      expect(await prisma.event.findUnique({ where: { id: event.id } })).not.toBeNull();
+      expect(await prisma.booking.findUnique({ where: { id: booking.id } })).not.toBeNull();
     });
   });
 

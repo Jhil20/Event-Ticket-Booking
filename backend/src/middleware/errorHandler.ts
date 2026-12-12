@@ -1,10 +1,15 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError, NotFoundError, type ErrorResponse } from '../errors/AppError';
 import {
+  BookingUserNotFoundError,
   DuplicateEventCodeError,
   EventAlreadyStartedError,
+  EventHasBookingsError,
   EventNotFoundError,
+  EventStartedError,
+  InsufficientSeatsError,
   SeatLimitExceededError,
+  SoldOutError,
 } from '../errors/domainErrors';
 
 const isJsonSyntaxError = (err: unknown): err is SyntaxError =>
@@ -81,6 +86,51 @@ export const errorHandler = (
       statusCode: 409,
       code: 'EVENT_ALREADY_STARTED',
       message: err.message,
+    });
+    return;
+  }
+
+  if (err instanceof EventStartedError) {
+    sendError(res, {
+      statusCode: 409,
+      code: 'EVENT_ALREADY_STARTED',
+      message: err.message,
+    });
+    return;
+  }
+
+  if (err instanceof InsufficientSeatsError) {
+    sendError(res, {
+      statusCode: 409,
+      code: 'INSUFFICIENT_SEATS',
+      message: err.message,
+    });
+    return;
+  }
+
+  if (err instanceof SoldOutError) {
+    sendError(res, {
+      statusCode: 409,
+      code: 'SOLD_OUT',
+      message: err.message,
+    });
+    return;
+  }
+
+  if (err instanceof EventHasBookingsError) {
+    sendError(res, {
+      statusCode: 409,
+      code: 'EVENT_HAS_BOOKINGS',
+      message: err.message,
+    });
+    return;
+  }
+
+  if (err instanceof BookingUserNotFoundError) {
+    sendError(res, {
+      statusCode: 401,
+      code: 'UNAUTHORIZED',
+      message: 'Unauthorized',
     });
     return;
   }

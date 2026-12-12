@@ -2,7 +2,9 @@ import express, { Router, type Express, type Request, type Response } from 'expr
 import type { AuthService } from './auth/authService';
 import type { TokenRevocationStore } from './auth/tokenRevocationStore';
 import type { TokenVerifier } from './auth/tokenService';
+import type { BookingsService } from './bookings/bookingsService';
 import { AuthController } from './controllers/authController';
+import { BookingsController } from './controllers/bookingsController';
 import { EventQueryController } from './controllers/eventQueryController';
 import { EventsController } from './controllers/eventsController';
 import type { DatabaseClient } from './db/prisma';
@@ -24,6 +26,7 @@ export interface AppDependencies {
   authService?: AuthService;
   eventsService?: EventsService;
   eventQueryService?: EventQueryService;
+  bookingsService?: BookingsService;
   tokenVerifier?: TokenVerifier;
   tokenRevocationStore?: TokenRevocationStore;
   testRouter?: Router;
@@ -61,17 +64,20 @@ export const createApp = (deps: AppDependencies): Express => {
     );
   }
 
-  if (deps.eventsService || deps.eventQueryService) {
+  if (deps.eventsService || deps.eventQueryService || deps.bookingsService) {
     const eventsController = deps.eventsService
       ? new EventsController(deps.eventsService)
       : undefined;
     const eventQueryController = deps.eventQueryService
       ? new EventQueryController(deps.eventQueryService)
       : undefined;
+    const bookingsController = deps.bookingsService
+      ? new BookingsController(deps.bookingsService)
+      : undefined;
     apiRouter.use(
       '/events',
       createEventsRouter(
-        { eventsController, eventQueryController },
+        { eventsController, eventQueryController, bookingsController },
         tokenVerifier,
         deps.tokenRevocationStore,
       ),

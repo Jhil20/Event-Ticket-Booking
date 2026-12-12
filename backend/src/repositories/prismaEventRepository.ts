@@ -2,6 +2,7 @@ import { Prisma, type Event as PrismaEvent, type PrismaClient } from '@prisma/cl
 import {
   DuplicateEventCodeError,
   EventAlreadyStartedError,
+  EventHasBookingsError,
   EventNotFoundError,
   SeatLimitExceededError,
 } from '../errors/domainErrors';
@@ -15,6 +16,11 @@ import type {
   EventSeatMutationRepository,
   UpdateEventRepositoryInput,
 } from './eventRepository';
+import {
+  isForeignKeyConstraintError,
+  isRecordNotFoundError,
+  isUniqueConstraintError,
+} from './prismaErrors';
 
 const toEventRecord = (event: PrismaEvent): EventRecord => ({
   id: event.id,
@@ -29,13 +35,8 @@ const toEventRecord = (event: PrismaEvent): EventRecord => ({
   updatedAt: event.updatedAt,
 });
 
-const isUniqueConstraintError = (err: unknown): boolean =>
-  err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
-
-const isRecordNotFoundError = (err: unknown): boolean =>
-  err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025';
-
 const SEAT_RANGE_CHECK_CONSTRAINT = 'events_seats_available_range_check';
+const EVENT_BOOKINGS_FOREIGN_KEY = 'bookings_event_id_fkey';
 
 const isSeatCheckConstraintError = (err: unknown): boolean => {
   if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2004') {
@@ -199,6 +200,9 @@ export class PrismaEventRepository implements EventRepository, EventSeatMutation
     } catch (err: unknown) {
       if (isRecordNotFoundError(err)) {
         return false;
+      }
+      if (isForeignKeyConstraintError(err, EVENT_BOOKINGS_FOREIGN_KEY)) {
+        throw new EventHasBookingsError(id);
       }
       throw err;
     }
