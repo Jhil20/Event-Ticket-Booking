@@ -10,3 +10,42 @@ export class DuplicateEventCodeError extends Error {
     this.eventCode = eventCode;
   }
 }
+
+/**
+ * Pure domain error thrown when a target event cannot be found in persistence.
+ */
+export class EventNotFoundError extends Error {
+  public readonly eventId?: string;
+
+  constructor(eventId?: string, message = 'Event not found') {
+    super(message);
+    this.name = new.target.name;
+    this.eventId = eventId;
+  }
+}
+
+/**
+ * Pure domain error thrown when mutating seats on an event that has already started or finished.
+ */
+export class EventAlreadyStartedError extends Error {
+  public readonly eventId?: string;
+
+  constructor(eventId?: string, message = 'Cannot add seats to an event that has already started') {
+    super(message);
+    this.name = new.target.name;
+    this.eventId = eventId;
+  }
+}
+
+/**
+ * Pure domain error thrown when adding seats would exceed the event's maximum seat capacity.
+ */
+export class SeatLimitExceededError extends Error {
+  public readonly eventId?: string;
+
+  constructor(eventId?: string, message = 'Adding seats would exceed the maximum seat capacity') {
+    super(message);
+    this.name = new.target.name;
+    this.eventId = eventId;
+  }
+}

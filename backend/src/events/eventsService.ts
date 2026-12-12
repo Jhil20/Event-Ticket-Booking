@@ -1,4 +1,9 @@
 import { ConflictError, NotFoundError, ValidationError } from '../errors/AppError';
+import {
+  EventAlreadyStartedError,
+  EventNotFoundError,
+  SeatLimitExceededError,
+} from '../errors/domainErrors';
 import type {
   EventCategory,
   EventRecord,
@@ -6,6 +11,7 @@ import type {
   UpdateEventRepositoryInput,
 } from '../repositories/eventRepository';
 import type { Clock } from '../utils/clock';
+import { MAX_ADD_SEATS_PER_REQUEST } from './eventConstants';
 
 export interface CreateEventInput {
   code: string;
@@ -113,6 +119,42 @@ export class EventsService {
     const deleted = await this.eventRepository.delete(id);
     if (!deleted) {
       throw new NotFoundError('Event not found');
+    }
+  }
+
+  /**
+   * Atomically increments seatsAvailable for an upcoming event and maps domain errors to AppErrors.
+   */
+  async addSeats(id: string, seats: number): Promise<EventRecord> {
+    if (id.trim().length < 1) {
+      throw new ValidationError('id: Invalid event ID format');
+    }
+
+    if (!Number.isSafeInteger(seats) || seats < 1 || seats > MAX_ADD_SEATS_PER_REQUEST) {
+      throw new ValidationError(
+        `seats: seats must be a whole number between 1 and ${MAX_ADD_SEATS_PER_REQUEST}`,
+      );
+    }
+
+    try {
+      return await this.eventRepository.addSeats(id, seats, this.clock.now());
+    } catch (err: unknown) {
+      if (err instanceof EventNotFoundError) {
+        throw new NotFoundError('Event not found');
+      }
+      if (err instanceof SeatLimitExceededError) {
+        throw new ConflictError(
+          'Adding seats would exceed the maximum seat capacity',
+          'SEAT_LIMIT_EXCEEDED',
+        );
+      }
+      if (err instanceof EventAlreadyStartedError) {
+        throw new ConflictError(
+          'Cannot add seats to an event that has already started',
+          'EVENT_ALREADY_STARTED',
+        );
+      }
+      throw err;
     }
   }
 }

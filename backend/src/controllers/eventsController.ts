@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import type { CreateEventBody, UpdateEventBody } from '../events/eventSchemas';
+import type { AddSeatsBody, CreateEventBody, UpdateEventBody } from '../events/eventSchemas';
 import type { EventsService } from '../events/eventsService';
 import type { EventCategory, EventRecord } from '../repositories/eventRepository';
 
@@ -71,5 +71,17 @@ export class EventsController {
     await this.eventsService.delete(getParamId(req));
 
     res.status(204).send();
+  };
+
+  /**
+   * Handles POST /api/events/:id/add-seats.
+   */
+  addSeats = async (req: Request, res: Response): Promise<void> => {
+    const { seats } = req.body as AddSeatsBody;
+    const updated = await this.eventsService.addSeats(getParamId(req), seats);
+
+    res.status(200).json({
+      event: serializeEvent(updated),
+    });
   };
 }

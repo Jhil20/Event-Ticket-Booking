@@ -7,6 +7,7 @@ import { JwtTokenService } from './auth/jwtTokenService';
 import { loadConfig, parseConfig, type AppConfig } from './config/env';
 import { createDatabaseClient, createPrismaClient } from './db/prisma';
 import { EventsService } from './events/eventsService';
+import { EventQueryService } from './events/eventQueryService';
 import { PrismaEventRepository } from './repositories/prismaEventRepository';
 import { PrismaTokenRevocationStore } from './repositories/prismaTokenRevocationStore';
 import { PrismaUserRepository } from './repositories/prismaUserRepository';
@@ -52,8 +53,13 @@ export const bootstrapServer = async (
     reservedAdminEmail: config.adminEmail,
   });
 
+  const eventRepository = new PrismaEventRepository(prisma);
   const eventsService = new EventsService({
-    eventRepository: new PrismaEventRepository(prisma),
+    eventRepository,
+    clock: systemClock,
+  });
+  const eventQueryService = new EventQueryService({
+    eventRepository,
     clock: systemClock,
   });
 
@@ -62,6 +68,7 @@ export const bootstrapServer = async (
     clock: systemClock,
     authService,
     eventsService,
+    eventQueryService,
     tokenVerifier: tokenService,
     tokenRevocationStore,
   });

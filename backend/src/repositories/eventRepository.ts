@@ -73,13 +73,14 @@ export interface UpdateEventRepositoryInput {
 }
 
 /**
- * Persistence contract used by EventsService; excludes direct seat mutation methods.
+ * Persistence contract used by EventsService and EventQueryService.
  */
-export interface EventRepository {
+export interface EventRepository extends EventQueryRepository {
   create(input: CreateEventRepositoryInput): Promise<EventRecord>;
   findById(id: string): Promise<EventRecord | null>;
   update(id: string, input: UpdateEventRepositoryInput): Promise<EventRecord | null>;
   delete(id: string): Promise<boolean>;
+  addSeats(id: string, seats: number, startsAfter: Date): Promise<EventRecord>;
 }
 
 /**

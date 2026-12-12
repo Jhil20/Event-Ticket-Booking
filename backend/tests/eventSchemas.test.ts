@@ -3,11 +3,13 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import {
   EVENT_CATEGORIES,
+  MAX_ADD_SEATS_PER_REQUEST,
   MAX_EVENT_CODE_LENGTH,
   MAX_EVENT_NAME_LENGTH,
   MAX_EVENT_VENUE_LENGTH,
   MAX_PRICE_IN_PAISE,
   MAX_SEATS_AVAILABLE,
+  addSeatsSchema,
   createEventSchema,
   eventIdParamSchema,
   updateEventSchema,
@@ -151,5 +153,50 @@ describe('Event Zod schemas and validateParams/validateBody', () => {
       .put('/api/_test/events/8a4f2c10-6b3e-4d1a-9f5c-1234567890ab')
       .send({ venue: 'New Hall' });
     expect(okRes.status).toBe(200);
+  });
+
+  it('addSeatsSchema accepts whole integers 1..MAX_ADD_SEATS_PER_REQUEST and rejects invalid values/unknown fields without echoing raw input', () => {
+    expect(addSeatsSchema.safeParse({ seats: 1 }).success).toBe(true);
+    expect(addSeatsSchema.safeParse({ seats: 50 }).success).toBe(true);
+    expect(addSeatsSchema.safeParse({ seats: MAX_ADD_SEATS_PER_REQUEST }).success).toBe(true);
+
+    const invalidInputs: unknown[] = [
+      {},
+      [],
+      null,
+      undefined,
+      50,
+      { seats: 0 },
+      { seats: -1 },
+      { seats: 1.5 },
+      { seats: '50' },
+      { seats: null },
+      { seats: true },
+      { seats: false },
+      { seats: [50] },
+      { seats: { count: 50 } },
+      { seats: MAX_ADD_SEATS_PER_REQUEST + 1 },
+      { seats: 1e21 },
+      { seats: Number.MAX_SAFE_INTEGER },
+      { seats: Number.POSITIVE_INFINITY },
+      { seats: 10, eventId: '8a4f2c10-6b3e-4d1a-9f5c-1234567890ab' },
+      { seats: 10, id: '8a4f2c10-6b3e-4d1a-9f5c-1234567890ab' },
+      { seats: 10, seatsAvailable: 100 },
+    ];
+
+    for (const input of invalidInputs) {
+      expect(addSeatsSchema.safeParse(input).success).toBe(false);
+    }
+
+    const sentinel = 'RAW_SENTINEL_SEATS_999';
+    const sentinelRes = addSeatsSchema.safeParse({ seats: sentinel });
+    expect(sentinelRes.success).toBe(false);
+    if (!sentinelRes.success) {
+      const msg = sentinelRes.error.issues
+        .map((i) => `${i.path.join('.')}: ${i.message}`)
+        .join('; ');
+      expect(msg).toContain('seats');
+      expect(msg).not.toContain(sentinel);
+    }
   });
 });

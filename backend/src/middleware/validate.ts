@@ -51,3 +51,22 @@ export const validateParams = <T>(schema: z.ZodType<T>): RequestHandler => {
     next();
   };
 };
+
+/**
+ * Validates req.query against a Zod schema and stores parsed output on res.locals.validatedQuery
+ * without mutating Express 5's read-only req.query getter.
+ */
+export const validateQuery = <T>(schema: z.ZodType<T>): RequestHandler => {
+  const strictSchema = ensureStrictObjectSchema(schema);
+
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const result = strictSchema.safeParse(req.query);
+    if (!result.success) {
+      next(new ValidationError(formatZodIssues(result.error.issues)));
+      return;
+    }
+
+    res.locals.validatedQuery = result.data;
+    next();
+  };
+};

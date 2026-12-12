@@ -1,6 +1,11 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError, NotFoundError, type ErrorResponse } from '../errors/AppError';
-import { DuplicateEventCodeError } from '../errors/domainErrors';
+import {
+  DuplicateEventCodeError,
+  EventAlreadyStartedError,
+  EventNotFoundError,
+  SeatLimitExceededError,
+} from '../errors/domainErrors';
 
 const isJsonSyntaxError = (err: unknown): err is SyntaxError =>
   err instanceof SyntaxError && 'body' in err && 'status' in err && err.status === 400;
@@ -48,6 +53,33 @@ export const errorHandler = (
     sendError(res, {
       statusCode: 409,
       code: 'EVENT_CODE_EXISTS',
+      message: err.message,
+    });
+    return;
+  }
+
+  if (err instanceof EventNotFoundError) {
+    sendError(res, {
+      statusCode: 404,
+      code: 'NOT_FOUND',
+      message: err.message,
+    });
+    return;
+  }
+
+  if (err instanceof SeatLimitExceededError) {
+    sendError(res, {
+      statusCode: 409,
+      code: 'SEAT_LIMIT_EXCEEDED',
+      message: err.message,
+    });
+    return;
+  }
+
+  if (err instanceof EventAlreadyStartedError) {
+    sendError(res, {
+      statusCode: 409,
+      code: 'EVENT_ALREADY_STARTED',
       message: err.message,
     });
     return;

@@ -3,8 +3,10 @@ import type { AuthService } from './auth/authService';
 import type { TokenRevocationStore } from './auth/tokenRevocationStore';
 import type { TokenVerifier } from './auth/tokenService';
 import { AuthController } from './controllers/authController';
+import { EventQueryController } from './controllers/eventQueryController';
 import { EventsController } from './controllers/eventsController';
 import type { DatabaseClient } from './db/prisma';
+import type { EventQueryService } from './events/eventQueryService';
 import type { EventsService } from './events/eventsService';
 import { authenticate, failClosedTokenVerifier } from './middleware/authenticate';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
@@ -21,6 +23,7 @@ export interface AppDependencies {
   clock: Clock;
   authService?: AuthService;
   eventsService?: EventsService;
+  eventQueryService?: EventQueryService;
   tokenVerifier?: TokenVerifier;
   tokenRevocationStore?: TokenRevocationStore;
   testRouter?: Router;
@@ -58,11 +61,20 @@ export const createApp = (deps: AppDependencies): Express => {
     );
   }
 
-  if (deps.eventsService) {
-    const eventsController = new EventsController(deps.eventsService);
+  if (deps.eventsService || deps.eventQueryService) {
+    const eventsController = deps.eventsService
+      ? new EventsController(deps.eventsService)
+      : undefined;
+    const eventQueryController = deps.eventQueryService
+      ? new EventQueryController(deps.eventQueryService)
+      : undefined;
     apiRouter.use(
       '/events',
-      createEventsRouter(eventsController, tokenVerifier, deps.tokenRevocationStore),
+      createEventsRouter(
+        { eventsController, eventQueryController },
+        tokenVerifier,
+        deps.tokenRevocationStore,
+      ),
     );
   }
 

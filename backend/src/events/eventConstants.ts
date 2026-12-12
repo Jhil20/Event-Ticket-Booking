@@ -1,0 +1,2 @@
+export const MAX_TOTAL_SEATS = 100_000;
+export const MAX_ADD_SEATS_PER_REQUEST = 10_000;

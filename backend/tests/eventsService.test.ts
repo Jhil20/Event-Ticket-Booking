@@ -1,12 +1,20 @@
 import { ConflictError, NotFoundError, ValidationError } from '../src/errors/AppError';
-import { DuplicateEventCodeError } from '../src/errors/domainErrors';
+import {
+  DuplicateEventCodeError,
+  EventAlreadyStartedError,
+  EventNotFoundError,
+  SeatLimitExceededError,
+} from '../src/errors/domainErrors';
+import { MAX_ADD_SEATS_PER_REQUEST } from '../src/events/eventSchemas';
 import { EventsService, type UpdateEventInput } from '../src/events/eventsService';
 import type {
   CreateEventRepositoryInput,
+  EventQueryResult,
   EventRecord,
   EventRepository,
   UpdateEventRepositoryInput,
 } from '../src/repositories/eventRepository';
+import type { EventQuery } from '../src/events/eventQueryBuilder';
 import type { Clock } from '../src/utils/clock';
 
 const makeEvent = (overrides: Partial<EventRecord> = {}): EventRecord => ({
@@ -35,17 +43,25 @@ describe('EventsService unit tests (fake repository, no DB, no HTTP)', () => {
       .fn<Promise<EventRecord | null>, [string, UpdateEventRepositoryInput]>()
       .mockResolvedValue(makeEvent());
     const deleteFn = jest.fn<Promise<boolean>, [string]>().mockResolvedValue(true);
+    const addSeats = jest
+      .fn<Promise<EventRecord>, [string, number, Date]>()
+      .mockResolvedValue(makeEvent());
+    const find = jest
+      .fn<Promise<EventQueryResult>, [EventQuery]>()
+      .mockResolvedValue({ events: [], truncated: false });
 
     const repo: EventRepository = {
       create,
       findById,
+      find,
       update,
       delete: deleteFn,
+      addSeats,
     };
 
     return {
       repo,
-      mocks: { create, findById, update, delete: deleteFn },
+      mocks: { create, findById, find, update, delete: deleteFn, addSeats },
     };
   };
 
@@ -222,5 +238,82 @@ describe('EventsService unit tests (fake repository, no DB, no HTTP)', () => {
     await expect(service.delete('8a4f2c10-6b3e-4d1a-9f5c-1234567890ab')).rejects.toBeInstanceOf(
       NotFoundError,
     );
+  });
+
+  it('44 & 47: addSeats calls repository.addSeats once with event ID, seats, and clock.now() without reading first', async () => {
+    const fixedNow = new Date('2026-12-12T10:00:00.000Z');
+    const clock: Clock = { now: () => fixedNow };
+    const updated = makeEvent({ seatsAvailable: 150 });
+    const { repo, mocks } = createFakeRepo();
+    mocks.addSeats.mockResolvedValue(updated);
+    const service = new EventsService({ eventRepository: repo, clock });
+
+    const result = await service.addSeats('8a4f2c10-6b3e-4d1a-9f5c-1234567890ab', 50);
+
+    expect(mocks.findById).not.toHaveBeenCalled();
+    expect(mocks.addSeats).toHaveBeenCalledTimes(1);
+    expect(mocks.addSeats).toHaveBeenCalledWith(
+      '8a4f2c10-6b3e-4d1a-9f5c-1234567890ab',
+      50,
+      fixedNow,
+    );
+    expect(result).toBe(updated);
+  });
+
+  it('45: addSeats maps EventNotFoundError, SeatLimitExceededError, and EventAlreadyStartedError', async () => {
+    const clock: Clock = { now: () => new Date('2026-12-12T10:00:00.000Z') };
+    const { repo, mocks } = createFakeRepo();
+    const service = new EventsService({ eventRepository: repo, clock });
+    const eventId = '8a4f2c10-6b3e-4d1a-9f5c-1234567890ab';
+
+    mocks.addSeats.mockRejectedValueOnce(new EventNotFoundError(eventId));
+    await expect(service.addSeats(eventId, 10)).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'NOT_FOUND',
+      message: 'Event not found',
+    });
+
+    mocks.addSeats.mockRejectedValueOnce(new SeatLimitExceededError(eventId));
+    await expect(service.addSeats(eventId, 10)).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'SEAT_LIMIT_EXCEEDED',
+      message: 'Adding seats would exceed the maximum seat capacity',
+    });
+
+    mocks.addSeats.mockRejectedValueOnce(new EventAlreadyStartedError(eventId));
+    await expect(service.addSeats(eventId, 10)).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'EVENT_ALREADY_STARTED',
+      message: 'Cannot add seats to an event that has already started',
+    });
+
+    const unexpected = new Error('Unexpected failure');
+    mocks.addSeats.mockRejectedValueOnce(unexpected);
+    await expect(service.addSeats(eventId, 10)).rejects.toBe(unexpected);
+  });
+
+  it('46 & 47: addSeats never calls repository or reads seats when defensive rule check fails', async () => {
+    const clock: Clock = { now: () => new Date('2026-12-12T10:00:00.000Z') };
+    const { repo, mocks } = createFakeRepo();
+    const service = new EventsService({ eventRepository: repo, clock });
+    const eventId = '8a4f2c10-6b3e-4d1a-9f5c-1234567890ab';
+
+    for (const invalidSeats of [
+      0,
+      -1,
+      -50,
+      1.5,
+      MAX_ADD_SEATS_PER_REQUEST + 1,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+    ]) {
+      await expect(service.addSeats(eventId, invalidSeats)).rejects.toBeInstanceOf(ValidationError);
+    }
+
+    await expect(service.addSeats('', 10)).rejects.toBeInstanceOf(ValidationError);
+    await expect(service.addSeats('   ', 10)).rejects.toBeInstanceOf(ValidationError);
+
+    expect(mocks.findById).not.toHaveBeenCalled();
+    expect(mocks.addSeats).not.toHaveBeenCalled();
   });
 });

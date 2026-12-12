@@ -1,11 +1,13 @@
 import { z } from 'zod';
+import { MAX_ADD_SEATS_PER_REQUEST, MAX_TOTAL_SEATS } from './eventConstants';
 
+export { MAX_ADD_SEATS_PER_REQUEST, MAX_TOTAL_SEATS };
 export const EVENT_CATEGORIES = ['concert', 'conference', 'sports', 'theatre'] as const;
 export const MAX_EVENT_CODE_LENGTH = 32;
 export const MAX_EVENT_NAME_LENGTH = 120;
 export const MAX_EVENT_VENUE_LENGTH = 200;
 export const MAX_PRICE_IN_PAISE = 10_000_000;
-export const MAX_SEATS_AVAILABLE = 100_000;
+export const MAX_SEATS_AVAILABLE = MAX_TOTAL_SEATS;
 
 const EVENT_CODE_REGEX = /^[A-Z0-9-]+$/;
 const ISO_DATETIME_TZ_REGEX =
@@ -15,7 +17,7 @@ const ISO_DATETIME_TZ_REGEX =
  * Parses an ISO 8601 datetime string with an explicit timezone (Z or +/-HH:MM),
  * rejecting calendar rollovers such as Feb 30 or out-of-range offsets.
  */
-const parseIsoDatetimeWithTimezone = (value: string): Date | null => {
+export const parseIsoDatetimeWithTimezone = (value: string): Date | null => {
   const match = ISO_DATETIME_TZ_REGEX.exec(value);
   if (!match) {
     return null;
@@ -167,6 +169,32 @@ export const updateEventSchema = z
   });
 
 export type UpdateEventBody = z.infer<typeof updateEventSchema>;
+
+const addSeatsCountSchema = z
+  .number({
+    error: `seats must be a whole number between 1 and ${MAX_ADD_SEATS_PER_REQUEST}`,
+  })
+  .int({
+    error: `seats must be a whole number between 1 and ${MAX_ADD_SEATS_PER_REQUEST}`,
+  })
+  .min(1, {
+    error: `seats must be a whole number between 1 and ${MAX_ADD_SEATS_PER_REQUEST}`,
+  })
+  .max(MAX_ADD_SEATS_PER_REQUEST, {
+    error: `seats must be a whole number between 1 and ${MAX_ADD_SEATS_PER_REQUEST}`,
+  });
+
+/**
+ * Strict validation schema for POST /api/events/:id/add-seats.
+ */
+export const addSeatsSchema = z.strictObject(
+  {
+    seats: addSeatsCountSchema,
+  },
+  { error: strictObjectError },
+);
+
+export type AddSeatsBody = z.infer<typeof addSeatsSchema>;
 
 /**
  * Strict route parameter schema validating event UUIDs.

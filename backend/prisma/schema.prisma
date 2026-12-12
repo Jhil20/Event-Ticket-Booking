@@ -46,9 +46,11 @@ model Event {
   category       EventCategory
   startsAt       DateTime      @map("starts_at") @db.Timestamptz(3)
   priceInPaise   Int           @map("price_in_paise")
+  // Enforced in PostgreSQL via CHECK constraint events_seats_available_range_check (0..100000)
   seatsAvailable Int           @map("seats_available")
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  @@index([startsAt])
   @@map("events")
 }

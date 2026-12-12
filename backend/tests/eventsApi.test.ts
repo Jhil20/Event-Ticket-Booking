@@ -985,8 +985,12 @@ describe('M4 Events Management HTTP & PostgreSQL Integration', () => {
           throw new Error('SELECT * FROM "events" WHERE password=secret_leak');
         },
         findById: async () => null,
+        find: async () => ({ events: [], truncated: false }),
         update: async () => null,
         delete: async () => false,
+        addSeats: async () => {
+          throw new Error('SELECT * FROM "events" WHERE password=secret_leak');
+        },
       };
       const app = buildApp(failingRepo);
 

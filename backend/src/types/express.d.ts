@@ -5,5 +5,9 @@ declare global {
     interface Request {
       user?: AuthenticatedUser;
     }
+
+    interface Locals {
+      validatedQuery?: unknown;
+    }
   }
 }
