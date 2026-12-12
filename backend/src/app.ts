@@ -3,11 +3,14 @@ import type { AuthService } from './auth/authService';
 import type { TokenRevocationStore } from './auth/tokenRevocationStore';
 import type { TokenVerifier } from './auth/tokenService';
 import { AuthController } from './controllers/authController';
+import { EventsController } from './controllers/eventsController';
 import type { DatabaseClient } from './db/prisma';
+import type { EventsService } from './events/eventsService';
 import { authenticate, failClosedTokenVerifier } from './middleware/authenticate';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { requireRole } from './middleware/requireRole';
 import { createAuthRouter } from './routes/authRoutes';
+import { createEventsRouter } from './routes/eventRoutes';
 import type { Clock } from './utils/clock';
 
 /**
@@ -17,6 +20,7 @@ export interface AppDependencies {
   db: DatabaseClient;
   clock: Clock;
   authService?: AuthService;
+  eventsService?: EventsService;
   tokenVerifier?: TokenVerifier;
   tokenRevocationStore?: TokenRevocationStore;
   testRouter?: Router;
@@ -30,7 +34,7 @@ export const createApp = (deps: AppDependencies): Express => {
   const apiRouter = Router();
   const tokenVerifier = deps.tokenVerifier ?? failClosedTokenVerifier;
 
-  app.use(express.json());
+  app.use(express.json({ limit: '100kb' }));
 
   apiRouter.get(
     '/health',
@@ -51,6 +55,14 @@ export const createApp = (deps: AppDependencies): Express => {
     apiRouter.use(
       '/auth',
       createAuthRouter(authController, tokenVerifier, deps.tokenRevocationStore),
+    );
+  }
+
+  if (deps.eventsService) {
+    const eventsController = new EventsController(deps.eventsService);
+    apiRouter.use(
+      '/events',
+      createEventsRouter(eventsController, tokenVerifier, deps.tokenRevocationStore),
     );
   }
 

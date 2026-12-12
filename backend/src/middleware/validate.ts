@@ -10,11 +10,18 @@ const formatZodIssues = (issues: readonly z.core.$ZodIssue[]): string =>
     })
     .join('; ');
 
+const ensureStrictObjectSchema = <T>(schema: z.ZodType<T>): z.ZodType<unknown> => {
+  if (schema instanceof z.ZodObject && !(schema.def.catchall instanceof z.ZodNever)) {
+    return schema.strict();
+  }
+  return schema;
+};
+
 /**
  * Validates req.body against a Zod schema, rejecting unknown fields on object schemas.
  */
 export const validateBody = <T>(schema: z.ZodType<T>): RequestHandler => {
-  const strictSchema: z.ZodType<unknown> = schema instanceof z.ZodObject ? schema.strict() : schema;
+  const strictSchema = ensureStrictObjectSchema(schema);
 
   return (req: Request, _res: Response, next: NextFunction): void => {
     const result = strictSchema.safeParse(req.body);
@@ -24,6 +31,23 @@ export const validateBody = <T>(schema: z.ZodType<T>): RequestHandler => {
     }
 
     req.body = result.data;
+    next();
+  };
+};
+
+/**
+ * Validates req.params against a Zod schema without mutating Express 5 read-only getters.
+ */
+export const validateParams = <T>(schema: z.ZodType<T>): RequestHandler => {
+  const strictSchema = ensureStrictObjectSchema(schema);
+
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const result = strictSchema.safeParse(req.params);
+    if (!result.success) {
+      next(new ValidationError(formatZodIssues(result.error.issues)));
+      return;
+    }
+
     next();
   };
 };

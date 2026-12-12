@@ -1,8 +1,14 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError, NotFoundError, type ErrorResponse } from '../errors/AppError';
+import { DuplicateEventCodeError } from '../errors/domainErrors';
 
 const isJsonSyntaxError = (err: unknown): err is SyntaxError =>
   err instanceof SyntaxError && 'body' in err && 'status' in err && err.status === 400;
+
+const isPayloadTooLargeError = (err: unknown): boolean =>
+  typeof err === 'object' &&
+  err !== null &&
+  (('type' in err && err.type === 'entity.too.large') || ('status' in err && err.status === 413));
 
 const sendError = (res: Response, payload: ErrorResponse): void => {
   res.status(payload.statusCode).json(payload);
@@ -34,6 +40,24 @@ export const errorHandler = (
       statusCode: err.statusCode,
       code: err.code,
       message: err.message,
+    });
+    return;
+  }
+
+  if (err instanceof DuplicateEventCodeError) {
+    sendError(res, {
+      statusCode: 409,
+      code: 'EVENT_CODE_EXISTS',
+      message: err.message,
+    });
+    return;
+  }
+
+  if (isPayloadTooLargeError(err)) {
+    sendError(res, {
+      statusCode: 413,
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'Request payload too large',
     });
     return;
   }

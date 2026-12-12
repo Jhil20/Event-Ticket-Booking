@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { AppError } from '../src/errors/AppError';
+import { DuplicateEventCodeError } from '../src/errors/domainErrors';
 
 interface ErrorBody {
   statusCode: number;
@@ -15,6 +16,14 @@ describe('Central error middleware', () => {
 
     testRouter.get('/app-error', (_req: Request, _res: Response, next: NextFunction) => {
       next(new AppError(422, 'DOMAIN_CONFLICT', 'Resource state invalid'));
+    });
+
+    testRouter.get('/duplicate-event-code', (_req: Request, _res: Response, next: NextFunction) => {
+      next(new DuplicateEventCodeError('DUPLICATE-2027'));
+    });
+
+    testRouter.post('/large-body', (req: Request, res: Response) => {
+      res.status(200).json({ received: Boolean(req.body) });
     });
 
     testRouter.get('/sync-error', () => {
@@ -75,5 +84,39 @@ describe('Central error middleware', () => {
       expect(response.text).not.toContain('INTERNAL_SQL_STACK_TRACE_LEAK');
       expect(response.text).not.toContain('stack');
     }
+  });
+
+  it('maps DuplicateEventCodeError to 409 EVENT_CODE_EXISTS in the unified error shape', async () => {
+    const app = buildTestApp();
+
+    const response = await request(app).get('/api/_test/duplicate-event-code');
+    const body = response.body as ErrorBody;
+
+    expect(response.status).toBe(409);
+    expect(Object.keys(body).sort()).toEqual(['code', 'message', 'statusCode']);
+    expect(body).toEqual({
+      statusCode: 409,
+      code: 'EVENT_CODE_EXISTS',
+      message: 'An event with this code already exists',
+    });
+  });
+
+  it('maps oversized JSON payloads (> 100kb) to 413 PAYLOAD_TOO_LARGE in the unified error shape', async () => {
+    const app = buildTestApp();
+    const oversizedJson = JSON.stringify({ data: 'x'.repeat(110 * 1024) });
+
+    const response = await request(app)
+      .post('/api/_test/large-body')
+      .set('Content-Type', 'application/json')
+      .send(oversizedJson);
+    const body = response.body as ErrorBody;
+
+    expect(response.status).toBe(413);
+    expect(Object.keys(body).sort()).toEqual(['code', 'message', 'statusCode']);
+    expect(body).toEqual({
+      statusCode: 413,
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'Request payload too large',
+    });
   });
 });
