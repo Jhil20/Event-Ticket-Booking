@@ -1,1 +1,110 @@
 @import 'tailwindcss';
+
+:root {
+  --bg: #120d1c;
+  --tx: #f5eee2;
+  --mut: #a79fb6;
+  --srf: #1d1630;
+  --line: #ffffff2e;
+  --acc: #ffb547;
+  --ink: #1c1426;
+  --err: #ff7a8a;
+  --ok: #2ecc8f;
+  --paper: #f6ecd9;
+}
+
+html {
+  scroll-padding-top: 76px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--tx);
+  font-family:
+    'Bricolage Grotesque',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: Fraunces, Georgia, serif;
+}
+
+.encore-focus:focus-visible,
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.encore-ticket-notches::before,
+.encore-ticket-notches::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 9999px;
+  background: var(--notch-bg, var(--srf));
+}
+
+.encore-ticket-notches::before {
+  left: -11px;
+}
+
+.encore-ticket-notches::after {
+  right: -11px;
+}
+
+.encore-barcode {
+  height: 1.8em;
+  opacity: 0.8;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ink) 0 2px,
+    transparent 2px 5px,
+    var(--ink) 5px 6px,
+    transparent 6px 10px
+  );
+}
+
+.encore-qr-scan::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 14%;
+  background: linear-gradient(transparent, #2ecc8f88, transparent);
+  animation: encore-scan 1s linear infinite;
+}
+
+@keyframes encore-scan {
+  from {
+    top: -14%;
+  }
+  to {
+    top: 100%;
+  }
+}
+
+@keyframes encore-seat-pulse {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--acc) 30%, transparent);
+  }
+}
+
+.encore-seat-selected {
+  animation: encore-seat-pulse 1s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .encore-qr-scan::after,
+  .encore-seat-selected {
+    animation: none;
+  }
+}
