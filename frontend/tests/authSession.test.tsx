@@ -32,8 +32,8 @@ describe('Frontend revisit session continuity and logout (Group H)', () => {
 
     render(<App fetchFn={mockFetch} />);
 
-    expect(await screen.findByText(/signed in as user/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /log out/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /log out/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^admin$/i })).not.toBeInTheDocument();
     expect(getStoredToken()).toBe('valid.persisted.token');
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -62,7 +62,7 @@ describe('Frontend revisit session continuity and logout (Group H)', () => {
 
     render(<App fetchFn={mockFetch} />);
 
-    expect(await screen.findByText(/not signed in/i)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^sign in$/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument();
     expect(getStoredToken()).toBeNull();
   });
@@ -72,7 +72,8 @@ describe('Frontend revisit session continuity and logout (Group H)', () => {
 
     render(<App fetchFn={mockFetch} />);
 
-    expect(screen.getByText(/not signed in/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^sign in$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument();
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
@@ -95,13 +96,14 @@ describe('Frontend revisit session continuity and logout (Group H)', () => {
     render(<App fetchFn={mockFetch} />);
 
     const logoutButton = await screen.findByRole('button', { name: /log out/i });
-    expect(screen.getByText(/signed in as admin/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^admin$/i })).toBeInTheDocument();
 
     await user.click(logoutButton);
 
     await waitFor(() => {
-      expect(screen.getByText(/not signed in/i)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^sign in$/i })).toBeInTheDocument();
     });
+    expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument();
 
     expect(getStoredToken()).toBeNull();
     expect(mockFetch).toHaveBeenCalledWith(

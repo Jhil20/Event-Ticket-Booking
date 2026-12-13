@@ -165,7 +165,7 @@ Client-side validation (`frontend/src/validation/authValidation.ts`) mirrors M2 
 4. **Cross-Tab Logout Sync**:
    - Listens to `window` `'storage'` events for `AUTH_TOKEN_STORAGE_KEY` (`'auth_token'`); when another tab clears or removes the token (`event.newValue === null`), immediately resets local `AuthContext` state to `'unauthenticated'` and cancels timers.
 5. **M3 Backwards Compatibility**:
-   - `<App fetchFn={...} />` continues accepting optional `fetchFn?: FetchLike` (defaulting to `globalThis.fetch`, which MSW intercepts in tests) and preserves accessible status text (`"Signed in as USER"` / `"Signed in as ADMIN"` / `"Not signed in"`) and `"Log out"` button so existing M3 `authSession.test.tsx` tests pass unmodified.
+   - `<App fetchFn={...} />` continues accepting optional `fetchFn?: FetchLike` (defaulting to `globalThis.fetch`, which MSW intercepts in tests), and [authSession.test.tsx](file:///D:/Event_Ticket_Booking/frontend/tests/authSession.test.tsx) verifies session continuity and role restoration through the active Encore navigation controls (`Log out`, `Admin`, `Sign in`, `Get tickets`) without any `"Signed in"` / `"Not signed in"` status box.
 
 ---
 
@@ -205,9 +205,10 @@ All routes are declared in one router file (`frontend/src/routes/AppRouter.tsx`)
 
 - **Landmarks**: Every rendered route has **one `<header>`**, **one `<nav aria-label="Main navigation">`**, and **one `<main id="main-content" tabIndex={-1}>`**. (On `/login` and `/register`, the split-screen ticket `<aside>` sits inside `<main>` alongside the card, or uses a `<div>` decorative panel if avoiding complementary landmark clutter, preserving the exact visual split layout.)
 - **Role-Aware Navigation Links**:
-  - **Logged out**: `Home` (`/`), `Log in` (`/login`), `Sign up` (`/register`). No `Events`, no `Admin`, no `Log out`.
-  - **Logged in (`USER`)**: `Home` (`/`), `Events` (`/events`), user email/role badge (`USER`), `Log out` button. No `Admin` link.
-  - **Logged in (`ADMIN`)**: `Home` (`/`), `Events` (`/events`), `Admin` (`/admin`), user email/role badge (`ADMIN`), `Log out` button.
+  - **Brand Logo**: `Encore` (`/`), returning Home without a separate `Home` nav button.
+  - **Logged out**: `Sign in` (`/login`) and `Get tickets` (`/register` pill button) **only** — no `Home` link, no `Events` link, no `Admin` link, no `Log out` button, and no `"Signed in"` / `"Not signed in"` status box.
+  - **Logged in (`USER`)**: `Get tickets` (`/events` pill button) and `Log out` button — no `Home` link, no `Events` link, no `Admin` link, and no status box.
+  - **Logged in (`ADMIN`)**: `Admin` (`/admin`), `Get tickets` (`/events` pill button), and `Log out` button — no `Home` link, no `Events` link, and no status box.
   - Active route link carries `aria-current="page"`.
 - **Responsive Mobile Drawer (`360px` to `1280px+`)**:
   - Below `768px` (`md` breakpoint), nav links collapse into an accessible toggle button (`aria-expanded`, `aria-controls="mobile-nav"`, `aria-label="Toggle navigation menu"`).
@@ -277,11 +278,11 @@ All routes are declared in one router file (`frontend/src/routes/AppRouter.tsx`)
 - **Chosen Approach (Recommended)**: Keep the full Encore visual design (split-screen ticket `<aside>`, `Log in` / `Sign up` tabs, Show/Hide password toggle, 3-bar strength meter, inline error styling) while rendering strictly the fields backed by the M2 API (`Email` and `Password`) and omitting unused `Full name`, `Terms`, and `Forgot password?` controls.
 - **Alternative**: Render `Full name` / `Terms` purely client-side and strip them before calling `POST /api/auth/register` (rejected: misleads users into thinking their name is saved on their account/tickets when the backend stores only `email` and `passwordHash`).
 
-### Decision 8 — User Display & Role Badge + Admin Navigation Hiding
+### Decision 8 — Minimal Header Controls & Admin Navigation Hiding
 
-- **Chosen Approach**: When authenticated, `AppShell` displays the user's role badge (`USER` or `ADMIN`, plus `email` when available from login response) and hides the `Admin` nav link unless `user.role === 'ADMIN'`.
+- **Chosen Approach**: Matching `Encore_ ticket journey landing page.html`, the fixed header renders `Encore` (logo linking to `/`) plus `Sign in` (`/login`) and `Get tickets` (`/register`) when logged out, omitting `Home`, `Events`, and any `"Signed in"` / `"Not signed in"` status box. When authenticated, `Get tickets` routes to `/events`, `Log out` signs out, and `Admin` (`/admin`) appears only when `user.role === 'ADMIN'`.
 - **Security Note**: Hiding `Admin` links and guarding `/admin` with `AdminRoute` is **UX convenience only, never security**—a user can tamper with client code or `localStorage`, so the backend's `authenticate` + `requireRole('ADMIN')` middleware remains the sole security boundary.
-- **Alternative**: Display only `"Signed in"` without a role badge (rejected: M3 `authSession.test.tsx` tests assert `"Signed in as USER"` / `"Signed in as ADMIN"` and admins benefit from clear role visibility).
+- **Alternative**: Render `Home`, `Events`, and an explicit `"Signed in as USER/ADMIN"` status badge in the header (rejected per user review in favor of the minimal Encore header layout).
 
 ### Decision 9 — Encore Scroll-Driven Landing Page (Pure React+CSS vs `gsap` + `lenis`)
 
@@ -398,17 +399,17 @@ _(Plus existing M3 tests 37, 38, 38b, 39 in `frontend/tests/authSession.test.tsx
 
 ### Group F — App Shell & Navigation (`frontend/tests/appShell.test.tsx`)
 
-| #   | Test Case                                                                | Verification                                                                  |
-| --- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| 51  | Logged out shows Login & Register links, no private links                | `Log in` and `Sign up` visible; `Events`, `Admin`, `Log out` absent.          |
-| 52  | Logged in as `USER` shows user links & Logout, no Admin link             | `Events` + `Log out` visible; `Admin` absent.                                 |
-| 53  | Logged in as `ADMIN` shows Admin link as well                            | `Events`, `Admin`, `Log out` all visible.                                     |
-| 54  | Active nav link marked with `aria-current="page"`                        | Current route link has `aria-current="page"`.                                 |
-| 55  | `document.title` updates on route change                                 | Title reflects Home, Log in, Sign up, Events, Admin, Unauthorized, Not Found. |
-| 56  | Focus moves to main heading / `<main>` after route change                | Active element moves inside new route heading/main on navigation.             |
-| 57  | Skip-to-content link works via keyboard                                  | Tabbing selects skip link targeting `#main-content`.                          |
-| 58  | Mobile menu opens, closes on route change & `Escape`, keyboard reachable | Verified toggle state, route click close, and `Escape` close.                 |
-| 59  | Shell has 1 `<main>`, 1 `<nav>`, and 1 `<header>` landmark               | Exact landmark counts `=== 1` across routes.                                  |
+| #   | Test Case                                                                         | Verification                                                                                      |
+| --- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 51  | Logged out shows `Sign in` & `Get tickets` only, no `Home`/`Events`/private links | `Sign in` and `Get tickets` visible; `Home`, `Events`, `Admin`, `Log out`, and status box absent. |
+| 52  | Logged in as `USER` shows `Get tickets` & Logout, no `Home`/`Events`/`Admin`      | `Get tickets` + `Log out` visible; `Home`, `Events`, `Admin`, and status box absent.              |
+| 53  | Logged in as `ADMIN` shows Admin link as well                                     | `Admin`, `Get tickets`, `Log out` visible; `Home`, `Events`, and status box absent.               |
+| 54  | Active nav link marked with `aria-current="page"`                                 | Current route link has `aria-current="page"`.                                                     |
+| 55  | `document.title` updates on route change                                          | Title reflects Home, Log in, Sign up, Events, Admin, Unauthorized, Not Found.                     |
+| 56  | Focus moves to main heading / `<main>` after route change                         | Active element moves inside new route heading/main on navigation.                                 |
+| 57  | Skip-to-content link works via keyboard                                           | Tabbing selects skip link targeting `#main-content`.                                              |
+| 58  | Mobile menu opens, closes on route change & `Escape`, keyboard reachable          | Verified toggle state, route click close, and `Escape` close.                                     |
+| 59  | Shell has 1 `<main>`, 1 `<nav>`, and 1 `<header>` landmark                        | Exact landmark counts `=== 1` across routes.                                                      |
 
 ### Group G — Accessibility (`frontend/tests/accessibility.test.tsx`)
 

@@ -86,7 +86,7 @@ export const RegisterPage = (): JSX.Element => {
       <section aria-labelledby="register-heading">
         <h1
           id="register-heading"
-          className="font-display text-3xl leading-tight font-bold tracking-tight text-[#f5eee2]"
+          className="font-display text-[2rem] leading-[1.1] font-bold tracking-[-0.02em] text-[#f5eee2]"
         >
           Create your account
         </h1>

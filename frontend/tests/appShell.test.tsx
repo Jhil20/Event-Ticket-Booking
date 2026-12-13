@@ -9,42 +9,50 @@ describe('Group F — App shell and navigation', () => {
     window.localStorage.clear();
   });
 
-  it('51. logged out: shell shows Login and Register links and no private links', () => {
+  it('51. logged out: shell shows Sign in and Get tickets only, no Home, Events, private links, or status box', () => {
     render(<App initialEntries={['/']} />);
 
     const nav = screen.getByRole('navigation', { name: /main navigation/i });
-    expect(nav).toHaveTextContent(/log in/i);
-    expect(nav).toHaveTextContent(/sign up/i);
+    expect(nav).toHaveTextContent(/sign in/i);
+    expect(nav).toHaveTextContent(/get tickets/i);
+    expect(screen.queryByRole('link', { name: /^home$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^events$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^admin$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/not signed in/i)).not.toBeInTheDocument();
   });
 
-  it('52. logged in as USER: shows user links and Logout button, no Admin link', async () => {
+  it('52. logged in as USER: shows Get tickets and Logout button, no Home, Events, Admin, or status box', async () => {
     saveStoredToken(createTestJwt({ sub: 'u1', role: 'USER' }));
     render(<App initialEntries={['/']} />);
 
     expect(await screen.findByRole('button', { name: /log out/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^events$/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /get tickets/i })).toHaveAttribute('href', '/events');
+    expect(screen.queryByRole('link', { name: /^home$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^events$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^admin$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/signed in as/i)).not.toBeInTheDocument();
   });
 
-  it('53. logged in as ADMIN: shows Admin link as well', async () => {
+  it('53. logged in as ADMIN: shows Admin link as well without Home, Events, or status box', async () => {
     saveStoredToken(createTestJwt({ sub: 'a1', role: 'ADMIN' }));
     render(<App initialEntries={['/']} />);
 
     expect(await screen.findByRole('button', { name: /log out/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^events$/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /get tickets/i })).toHaveAttribute('href', '/events');
     expect(screen.getByRole('link', { name: /^admin$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^home$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^events$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/signed in as/i)).not.toBeInTheDocument();
   });
 
   it('54. current page link is marked with aria-current="page"', () => {
     render(<App initialEntries={['/login']} />);
 
-    const loginLinks = screen.getAllByRole('link', { name: /^log in$/i });
-    const navLoginLink = loginLinks.find((link) => link.getAttribute('aria-current') === 'page');
-    expect(navLoginLink).toBeDefined();
-    expect(navLoginLink).toHaveAttribute('aria-current', 'page');
+    const signInLinks = screen.getAllByRole('link', { name: /^sign in$/i });
+    const navSignInLink = signInLinks.find((link) => link.getAttribute('aria-current') === 'page');
+    expect(navSignInLink).toBeDefined();
+    expect(navSignInLink).toHaveAttribute('aria-current', 'page');
   });
 
   it('55. document.title changes with the route', async () => {
@@ -53,12 +61,12 @@ describe('Group F — App shell and navigation', () => {
 
     expect(document.title).toMatch(/encore/i);
 
-    await user.click(screen.getByRole('link', { name: /^log in$/i }));
+    await user.click(screen.getByRole('link', { name: /^sign in$/i }));
     await waitFor(() => {
       expect(document.title).toMatch(/log in/i);
     });
 
-    await user.click(screen.getByRole('link', { name: /^sign up$/i }));
+    await user.click(screen.getByRole('link', { name: /^get tickets$/i }));
     await waitFor(() => {
       expect(document.title).toMatch(/sign up/i);
     });
@@ -68,7 +76,7 @@ describe('Group F — App shell and navigation', () => {
     const user = userEvent.setup();
     render(<App initialEntries={['/']} />);
 
-    await user.click(screen.getByRole('link', { name: /^log in$/i }));
+    await user.click(screen.getByRole('link', { name: /^sign in$/i }));
 
     const loginHeading = await screen.findByRole('heading', { level: 1, name: /welcome back/i });
     await waitFor(() => {

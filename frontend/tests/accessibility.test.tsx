@@ -75,7 +75,7 @@ describe('Group G — Accessibility', () => {
     await user.keyboard('StrongPass123!{Enter}');
 
     await waitFor(() => {
-      expect(screen.getByText(/signed in as user/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /log out/i })).toBeInTheDocument();
     });
   });
 

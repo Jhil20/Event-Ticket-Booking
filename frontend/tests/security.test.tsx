@@ -75,7 +75,7 @@ describe('Group H — Security and safety', () => {
     await user.click(screen.getByRole('button', { name: /^log in$/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/signed in as user/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /log out/i })).toBeInTheDocument();
     });
 
     expect(window.location.href).not.toContain(secretToken);
@@ -163,7 +163,7 @@ describe('Group H — Security and safety', () => {
     render(<App fetchFn={fetchSpy} initialEntries={['/']} />);
 
     await waitFor(() => {
-      expect(screen.getByText(/signed in as user/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /log out/i })).toBeInTheDocument();
     });
 
     expect(requestedUrls.length).toBeGreaterThan(0);

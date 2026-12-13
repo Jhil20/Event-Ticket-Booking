@@ -5,16 +5,19 @@
   --tx: #f5eee2;
   --mut: #a79fb6;
   --srf: #1d1630;
-  --line: #ffffff2e;
+  --line: #ffffff22;
   --acc: #ffb547;
   --ink: #1c1426;
   --err: #ff7a8a;
   --ok: #2ecc8f;
   --paper: #f6ecd9;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 html {
-  scroll-padding-top: 76px;
+  scroll-padding-top: env(safe-area-inset-top, 0px);
 }
 
 body {
@@ -41,6 +44,537 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
+/* Exact Encore landing stage & dimensions */
+.encore-nav {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 30;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 24px 14px;
+}
+
+.encore-logo {
+  font:
+    700 1.5rem Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -0.02em;
+}
+
+.encore-track {
+  position: relative;
+  height: 850vh;
+}
+
+.encore-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  --acc: #ffb547;
+  background: var(--bg);
+}
+
+.encore-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    55% 45% at 50% 55%,
+    color-mix(in srgb, var(--acc) 26%, transparent),
+    transparent 70%
+  );
+  transition: background 0.6s;
+  pointer-events: none;
+}
+
+.encore-hero {
+  position: absolute;
+  top: 15vh;
+  left: 0;
+  right: 0;
+  text-align: center;
+  padding: 0 20px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.encore-hero h1 {
+  font:
+    800 clamp(2.5rem, 7.4vw, 6rem) / 0.92 'Bricolage Grotesque',
+    sans-serif;
+  letter-spacing: -0.045em;
+  color: var(--tx);
+}
+
+.encore-hero p {
+  margin-top: 16px;
+  color: var(--mut);
+  font-size: clamp(1rem, 1.6vw, 1.2rem);
+}
+
+.encore-hint {
+  position: absolute;
+  bottom: 22px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: var(--mut);
+  font-size: 0.85rem;
+  transition: opacity 0.3s;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.encore-tk {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  --w: min(400px, 80vw);
+  width: var(--w);
+  font-size: calc(var(--w) / 30);
+  z-index: 5;
+  will-change: transform;
+}
+
+.encore-bob {
+  perspective: 1400px;
+  animation:
+    encore-drop 1.5s cubic-bezier(0.22, 1, 0.36, 1) both,
+    encore-idle 2s ease-in-out 1.5s infinite alternate;
+}
+
+@keyframes encore-drop {
+  from {
+    transform: translateY(-100vh) rotate(-14deg);
+  }
+  to {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes encore-idle {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-8px);
+  }
+}
+
+.encore-tk-in {
+  position: relative;
+  aspect-ratio: 1.9;
+  transform-style: preserve-3d;
+}
+
+.encore-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 1.1em;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  color: var(--ink);
+  box-shadow: 0 30px 60px -20px #000a;
+}
+
+.encore-face::before,
+.encore-face::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 1.6em;
+  height: 1.6em;
+  margin-top: -0.8em;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.encore-face::before {
+  left: -0.8em;
+}
+
+.encore-face::after {
+  right: -0.8em;
+}
+
+.encore-front {
+  background: linear-gradient(135deg, var(--acc), #ff5d8f);
+  padding: 1.6em 2em;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: background 0.5s;
+}
+
+.encore-front small {
+  font-size: 1.05em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.encore-front b {
+  font:
+    800 4.3em / 0.85 'Bricolage Grotesque',
+    sans-serif;
+  letter-spacing: -0.05em;
+}
+
+.encore-front i {
+  display: block;
+  height: 1.8em;
+  opacity: 0.8;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ink) 0 2px,
+    transparent 2px 5px,
+    var(--ink) 5px 6px,
+    transparent 6px 10px
+  );
+}
+
+.encore-back {
+  background: var(--paper);
+  transform: rotateY(180deg);
+  display: flex;
+}
+
+.encore-back-main {
+  flex: 1;
+  padding: 1.5em 1.7em;
+  position: relative;
+  min-width: 0;
+}
+
+.encore-tag {
+  display: inline-block;
+  font-size: 0.95em;
+  font-weight: 600;
+  padding: 0.15em 0.8em;
+  border-radius: 99px;
+  background: var(--acc);
+  transition: background 0.4s;
+}
+
+.encore-back-title {
+  font:
+    700 2em / 1.05 Fraunces,
+    Georgia,
+    serif;
+  margin: 0.45em 0 0.7em;
+  letter-spacing: -0.02em;
+}
+
+.encore-back-main dl {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 0.55em 1em;
+}
+
+.encore-back-main dt {
+  font-size: 0.85em;
+  opacity: 0.6;
+}
+
+.encore-back-main dd {
+  font-weight: 600;
+  font-size: 1.05em;
+}
+
+.encore-stamp {
+  position: absolute;
+  right: 1.2em;
+  bottom: 1em;
+  border: 0.25em solid #d62f4b;
+  color: #d62f4b;
+  font:
+    800 2.2em 'Bricolage Grotesque',
+    sans-serif;
+  padding: 0 0.35em;
+  border-radius: 0.2em;
+  letter-spacing: 0.04em;
+}
+
+.encore-stub {
+  width: 27%;
+  border-left: 0.15em dashed #1c142055;
+  padding: 1em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7em;
+  background: var(--paper);
+  border-radius: 0 1.1em 1.1em 0;
+  transform-origin: 0 100%;
+}
+
+.encore-qr {
+  width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 1px;
+  position: relative;
+  overflow: hidden;
+}
+
+.encore-qr i {
+  background: transparent;
+}
+
+.encore-qr i.k {
+  background: var(--ink);
+}
+
+.encore-qr-scan .encore-qr::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 14%;
+  background: linear-gradient(transparent, #2ecc8f88, transparent);
+  animation: encore-scan 1s linear infinite;
+}
+
+.encore-stub small {
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.encore-map {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(470px, 92vw);
+  z-index: 4;
+  text-align: center;
+  pointer-events: none;
+}
+
+.encore-scr {
+  height: 34px;
+  margin: 0 8% 18px;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  border-top: 3px solid var(--acc);
+  background: linear-gradient(var(--srf), transparent);
+  color: var(--mut);
+  font-size: 0.8rem;
+  padding-top: 8px;
+  transition: border-color 0.4s;
+}
+
+.encore-seat-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.encore-seat-row em {
+  width: 16px;
+  font-style: normal;
+  color: var(--mut);
+  font-size: 0.75rem;
+}
+
+.encore-seat {
+  width: clamp(20px, 5.6vw, 27px);
+  aspect-ratio: 1;
+  border-radius: 7px 7px 3px 3px;
+  background: var(--srf);
+  border: 1px solid var(--line);
+  opacity: 0;
+  transform: translateY(10px) scale(0.4);
+  transition:
+    opacity 0.4s var(--d),
+    transform 0.4s var(--d),
+    background 0.3s,
+    box-shadow 0.3s;
+}
+
+.encore-seat.on {
+  opacity: 1;
+  transform: none;
+}
+
+.encore-seat.aisle {
+  margin-right: 12px;
+}
+
+.encore-seat.tkn {
+  background: color-mix(in srgb, var(--mut) 35%, transparent);
+  border-color: transparent;
+}
+
+.encore-seat.sel {
+  background: var(--acc);
+  animation: encore-seat-pulse 1s infinite;
+}
+
+.encore-seat.lock {
+  background: var(--acc);
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 5px var(--acc);
+  animation: none;
+}
+
+.encore-seat.bk {
+  background: #2ecc8f;
+  border-color: #2ecc8f;
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 5px #2ecc8f;
+  animation: none;
+}
+
+.encore-chip {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 8px 16px;
+  border-radius: 99px;
+  background: var(--srf);
+  border: 1px solid var(--line);
+  font-size: 0.9rem;
+  min-width: 200px;
+  transition: border-color 0.3s;
+}
+
+.encore-chip.h {
+  border-color: var(--acc);
+}
+
+.encore-chip.b {
+  border-color: #2ecc8f;
+}
+
+.encore-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(22vh + 80px);
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  z-index: 6;
+  padding: 0 12px;
+  flex-wrap: wrap;
+}
+
+.encore-rail button {
+  font:
+    600 0.95rem 'Bricolage Grotesque',
+    sans-serif;
+  padding: 9px 18px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--srf);
+  color: var(--tx);
+  cursor: pointer;
+  transition: 0.25s;
+}
+
+.encore-rail button.a {
+  background: var(--acc);
+  color: var(--ink);
+  border-color: transparent;
+}
+
+.encore-cap {
+  position: absolute;
+  left: clamp(20px, 5vw, 64px);
+  bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+  max-width: min(400px, calc(100% - 80px));
+  z-index: 7;
+}
+
+.encore-cap h2 {
+  font:
+    700 clamp(1.5rem, 3.2vw, 2.5rem) / 1.05 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -0.02em;
+}
+
+.encore-cap p {
+  margin-top: 8px;
+  color: var(--mut);
+}
+
+.encore-cap.in2 {
+  animation: encore-cap-up 0.5s both;
+}
+
+@keyframes encore-cap-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.encore-dots {
+  position: absolute;
+  right: clamp(14px, 3vw, 34px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 7;
+}
+
+.encore-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line);
+  transition: 0.3s;
+}
+
+.encore-dots span.a {
+  background: var(--acc);
+  transform: scale(1.6);
+}
+
+.encore-end {
+  min-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 80px 24px calc(80px + env(safe-area-inset-bottom, 0px));
+}
+
+.encore-end h2 {
+  font:
+    700 clamp(2rem, 5vw, 3.8rem) / 1 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -0.03em;
+  max-width: 14em;
+}
+
+.encore-end p {
+  color: var(--mut);
+  margin: 18px 0 30px;
+  max-width: 30em;
+}
+
+.encore-cta {
+  display: inline-block;
+  padding: 15px 30px;
+  border-radius: 99px;
+  background: var(--tx);
+  color: var(--bg);
+  font:
+    600 1.05rem 'Bricolage Grotesque',
+    sans-serif;
+  text-decoration: none;
+}
+
+/* Auth split-screen ticket notches matching Encore_ log in or sign up.html */
 .encore-ticket-notches::before,
 .encore-ticket-notches::after {
   content: '';
@@ -61,26 +595,18 @@ input:focus-visible {
   right: -11px;
 }
 
-.encore-barcode {
-  height: 1.8em;
-  opacity: 0.8;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--ink) 0 2px,
-    transparent 2px 5px,
-    var(--ink) 5px 6px,
-    transparent 6px 10px
-  );
-}
-
-.encore-qr-scan::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 14%;
-  background: linear-gradient(transparent, #2ecc8f88, transparent);
-  animation: encore-scan 1s linear infinite;
+@media (max-width: 760px) {
+  .encore-cap {
+    right: 20px;
+    max-width: none;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .encore-dots {
+    display: none;
+  }
+  .encore-rail {
+    bottom: calc(30vh + 20px);
+  }
 }
 
 @keyframes encore-scan {
@@ -98,13 +624,14 @@ input:focus-visible {
   }
 }
 
-.encore-seat-selected {
-  animation: encore-seat-pulse 1s infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .encore-qr-scan::after,
-  .encore-seat-selected {
+  .encore-bob,
+  .encore-cap.in2,
+  .encore-qr-scan .encore-qr::after,
+  .encore-seat.sel {
     animation: none;
+  }
+  .encore-seat {
+    transition: none;
   }
 }

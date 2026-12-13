@@ -95,8 +95,8 @@ export interface TicketJourneyStageProps {
 }
 
 /**
- * Interactive scroll-driven Encore ticket journey landing showcase using native
- * scroll progress and CSS 3D transforms without external GSAP/Lenis scripts.
+ * Replicates the scroll-driven Encore ticket journey landing page with exact
+ * proportions, absolute stage positioning, 3D ticket geometry, seat map, and confetti.
  */
 export const TicketJourneyStage = ({ ctaHref, ctaLabel }: TicketJourneyStageProps): JSX.Element => {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -105,6 +105,10 @@ export const TicketJourneyStage = ({ ctaHref, ctaLabel }: TicketJourneyStageProp
 
   const [progress, setProgress] = useState(0);
   const [selectedEventOverride, setSelectedEventOverride] = useState<number | null>(null);
+  const [viewport, setViewport] = useState<{ width: number; height: number }>(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    height: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
 
   const prefersReducedMotion = useMemo(
     () =>
@@ -156,7 +160,7 @@ export const TicketJourneyStage = ({ ctaHref, ctaLabel }: TicketJourneyStageProp
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
     const colors = ['#ffb547', '#ff5d8f', '#4fd1e8', '#b6e35a', '#f6ecd9'];
-    let particles: ConfettiParticle[] = Array.from({ length: 120 }, (_, i) => ({
+    let particles: ConfettiParticle[] = Array.from({ length: 150 }, (_, i) => ({
       x: canvas.width / 2,
       y: canvas.height / 2,
       vx: (Math.random() - 0.5) * 18,
@@ -177,7 +181,7 @@ export const TicketJourneyStage = ({ ctaHref, ctaLabel }: TicketJourneyStageProp
         p.y += p.vy;
         p.vx *= 0.99;
         p.a += p.va;
-        p.life -= 0.01;
+        p.life -= 0.008;
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.a);
@@ -225,11 +229,16 @@ export const TicketJourneyStage = ({ ctaHref, ctaLabel }: TicketJourneyStageProp
       }
     };
 
+    const onResize = (): void => {
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
+      onScroll();
+    };
+
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('resize', onResize);
       if (raf !== 0) {
         window.cancelAnimationFrame(raf);
       }
@@ -264,24 +273,37 @@ export const TicketJourneyStage = ({ ctaHref, ctaLabel }: TicketJourneyStageProp
   });
   const activeStep = JOURNEY_STEPS[activeStepIndex] ?? JOURNEY_STEPS[0];
 
-  const isDesktop = typeof window === 'undefined' ? true : window.innerWidth > 760;
-  const entryT = easedSegment(progress, 0, 0.12);
-  const splitT = easedSegment(progress, 0.36, 0.46);
-  const centerT = easedSegment(progress, 0.76, 0.86);
-  const sideFactor = splitT * (1 - centerT);
-  const sideX = isDesktop ? -22 : 0;
-  const sideY = isDesktop ? -2 : -22;
-  const sideScale = isDesktop ? 0.78 : 0.62;
-  const ticketScale = lerp(1, sideScale, sideFactor) * (1 + 0.12 * centerT);
-  const ticketRotateY = 180 * easedSegment(progress, 0.12, 0.24);
-  const heroOpacity = 1 - segment(progress, 0, 0.08);
+  const { width: W, height: H } = viewport;
+  const desk = W > 760;
+  const a = easedSegment(progress, 0, 0.12);
+  const s = easedSegment(progress, 0.36, 0.46);
+  const c = easedSegment(progress, 0.76, 0.86);
+  const se = s * (1 - c);
+  const sx = desk ? -W * 0.26 : 0;
+  const sy = desk ? -H * 0.02 : -H * 0.3;
+  const sc = desk ? 0.78 : 0.52;
+
+  const tkX = sx * se;
+  const tkY = lerp(H * 0.14, 0, a) * (1 - se) + sy * se;
+  const tkScale = lerp(1, sc, se) * (1 + 0.14 * c);
+  const tkRot = lerp(-6, 0, a);
+
+  const rotateY = 180 * easedSegment(progress, 0.12, 0.24);
+  const heroProgress = segment(progress, 0, 0.08);
+  const hintOpacity = 1 - segment(progress, 0, 0.03);
   const mapOpacity = segment(progress, 0.38, 0.44) - segment(progress, 0.74, 0.8);
-  const railOpacity = progress < 0.2 ? 1 : Math.max(0.25, 1 - segment(progress, 0.4, 0.44));
+  const mapX = desk ? W * 0.2 : 0;
+  const mapY = desk ? 0 : H * 0.1 + (1 - segment(progress, 0.38, 0.44)) * 30;
+  const railOpacity = segment(progress, 0.2, 0.25) - segment(progress, 0.4, 0.44);
+
   const revealedRows = Math.floor(segment(progress, 0.4, 0.5) * (SEAT_ROWS + 0.99));
   const holdSecondsLeft = 300 - Math.round(segment(progress, 0.58, 0.72) * 95);
   const stampProgress = easedSegment(progress, 0.72, 0.755);
   const tearProgress = easedSegment(progress, 0.86, 0.92);
+  const isScanning = progress > 0.8 && progress < 0.9;
 
+  const chipClass =
+    progress > 0.72 ? 'encore-chip b' : progress > 0.58 ? 'encore-chip h' : 'encore-chip';
   const chipLabel =
     progress > 0.72
       ? 'Seat C6 booked'
@@ -293,112 +315,69 @@ export const TicketJourneyStage = ({ ctaHref, ctaLabel }: TicketJourneyStageProp
 
   return (
     <div style={{ '--acc': activeEvent?.accent ?? '#ffb547' } as CSSProperties}>
-      <div ref={trackRef} className="relative min-h-[260vh]">
-        <section
-          aria-label="Encore interactive ticket preview"
-          className="sticky top-16 flex h-[calc(100vh-4rem)] min-h-[560px] flex-col items-center justify-center overflow-hidden bg-[#120d1c] px-4"
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 transition-all duration-500"
-            style={{
-              background:
-                'radial-gradient(55% 45% at 50% 55%, color-mix(in srgb, var(--acc) 26%, transparent), transparent 70%)',
-            }}
-          />
+      <div ref={trackRef} className="encore-track">
+        <section aria-label="Encore interactive ticket preview" className="encore-stage">
+          <div aria-hidden="true" className="encore-glow" />
 
           <div
-            className="relative z-10 max-w-3xl text-center transition-opacity"
-            style={{ opacity: heroOpacity }}
+            className="encore-hero"
+            style={{
+              opacity: 1 - heroProgress,
+              transform: `translateY(${-30 * heroProgress}px)`,
+            }}
           >
-            <h1 className="text-4xl font-extrabold tracking-tight text-[#f5eee2] sm:text-6xl">
-              <span className="mb-3 block text-xs font-semibold tracking-[0.2em] text-[#ffb547] uppercase">
-                Encore · Event Ticket Booking
-              </span>
+            <h1>
+              <span className="sr-only">Event Ticket Booking — </span>
               Your night out
               <br />
               starts with a ticket.
             </h1>
-            <p className="mx-auto mt-4 max-w-xl text-base text-[#a79fb6] sm:text-lg">
-              Concerts, films, comedy and the big game. Book it in two taps.
-            </p>
+            <p>Concerts, films, comedy and the big game. Book it in two taps.</p>
           </div>
 
-          <div className="relative z-10 mt-6 flex w-full max-w-5xl flex-col items-center justify-center gap-8 md:flex-row">
-            <div
-              className="w-full max-w-[380px] transition-transform duration-150"
-              style={{
-                perspective: '1400px',
-                transform: `translate(${sideX * sideFactor}%, ${lerp(6, 0, entryT) * (1 - sideFactor) + sideY * sideFactor}%) scale(${ticketScale}) rotate(${lerp(-6, 0, entryT)}deg)`,
-              }}
-            >
-              <div
-                className="relative aspect-[1.9] w-full transition-transform duration-200"
-                style={{
-                  transformStyle: 'preserve-3d',
-                  transform: `rotateY(${ticketRotateY}deg)`,
-                }}
-              >
-                <div
-                  className="encore-ticket-notches absolute inset-0 flex flex-col justify-between rounded-[1.1em] p-6 text-[#1c1426] shadow-2xl"
-                  style={
-                    {
-                      '--notch-bg': '#120d1c',
-                      backfaceVisibility: 'hidden',
-                      background: 'linear-gradient(135deg, var(--acc), #ff5d8f)',
-                    } as CSSProperties
-                  }
-                >
-                  <small className="text-sm font-semibold tracking-wide">Encore presents</small>
-                  <b className="text-4xl leading-[0.85] font-extrabold tracking-tighter sm:text-5xl">
+          <div
+            className={`encore-tk${isScanning ? ' encore-qr-scan' : ''}`}
+            style={{
+              transform: `translate(-50%, -50%) translate(${tkX}px, ${tkY}px) scale(${tkScale}) rotate(${tkRot}deg)`,
+            }}
+          >
+            <div className="encore-bob">
+              <div className="encore-tk-in" style={{ transform: `rotateY(${rotateY}deg)` }}>
+                <div className="encore-face encore-front">
+                  <small>Encore presents</small>
+                  <b>
                     ADMIT
                     <br />
                     ONE
                   </b>
-                  <i aria-hidden="true" className="encore-barcode block" />
+                  <i aria-hidden="true" />
                 </div>
 
-                <div
-                  className="encore-ticket-notches absolute inset-0 flex rounded-[1.1em] bg-[#f6ecd9] text-[#1c1426] shadow-2xl"
-                  style={
-                    {
-                      '--notch-bg': '#120d1c',
-                      backfaceVisibility: 'hidden',
-                      transform: 'rotateY(180deg)',
-                    } as CSSProperties
-                  }
-                >
-                  <div className="relative min-w-0 flex-1 p-5">
-                    <span
-                      className="inline-block rounded-full px-3 py-0.5 text-xs font-semibold"
-                      style={{ backgroundColor: 'var(--acc)' }}
-                    >
-                      {activeEvent?.kind}
-                    </span>
-                    <p className="font-display my-2 text-2xl leading-tight font-bold">
-                      {activeEvent?.title}
-                    </p>
-                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                <div className="encore-face encore-back">
+                  <div className="encore-back-main">
+                    <span className="encore-tag">{activeEvent?.kind}</span>
+                    <p className="encore-back-title">{activeEvent?.title}</p>
+                    <dl>
                       <div>
-                        <dt className="opacity-65">Venue</dt>
-                        <dd className="font-semibold">{activeEvent?.venue}</dd>
+                        <dt>Venue</dt>
+                        <dd>{activeEvent?.venue}</dd>
                       </div>
                       <div>
-                        <dt className="opacity-65">Date</dt>
-                        <dd className="font-semibold">{activeEvent?.date}</dd>
+                        <dt>Date</dt>
+                        <dd>{activeEvent?.date}</dd>
                       </div>
                       <div>
-                        <dt className="opacity-65">Seat</dt>
-                        <dd className="font-semibold">{progress > 0.54 ? 'C6' : 'Not picked'}</dd>
+                        <dt>Seat</dt>
+                        <dd>{progress > 0.54 ? 'C6' : 'Not picked'}</dd>
                       </div>
                       <div>
-                        <dt className="opacity-65">Price</dt>
-                        <dd className="font-semibold">{activeEvent?.price}</dd>
+                        <dt>Price</dt>
+                        <dd>{activeEvent?.price}</dd>
                       </div>
                     </dl>
                     <div
                       aria-hidden="true"
-                      className="absolute right-4 bottom-3 rounded border-4 border-[#d62f4b] px-2 py-0.5 text-xl font-extrabold tracking-wider text-[#d62f4b]"
+                      className="encore-stamp"
                       style={{
                         opacity: Math.min(1, stampProgress * 3),
                         transform: `rotate(-14deg) scale(${lerp(3.2, 1, stampProgress)})`,
@@ -409,89 +388,74 @@ export const TicketJourneyStage = ({ ctaHref, ctaLabel }: TicketJourneyStageProp
                   </div>
 
                   <div
-                    className={`flex w-[27%] origin-bottom-left flex-col items-center justify-center gap-2 rounded-r-[1.1em] border-l-2 border-dashed border-[#1c142055] bg-[#f6ecd9] p-3 ${
-                      progress > 0.8 && progress < 0.9 ? 'encore-qr-scan' : ''
-                    }`}
+                    className="encore-stub"
                     style={{
-                      transform: `translate(${tearProgress * 16}px, ${tearProgress * 24}px) rotate(${tearProgress * 14}deg)`,
+                      transform: `translate(${tearProgress * 16}px, ${tearProgress * (desk ? 34 : 18)}px) rotate(${tearProgress * 14}deg)`,
                     }}
                   >
                     <div
                       aria-hidden="true"
-                      className="relative grid aspect-square w-full grid-cols-9 gap-px overflow-hidden"
-                      style={{ opacity: Math.max(0.2, segment(progress, 0.72, 0.78)) }}
+                      className="encore-qr"
+                      style={{ opacity: segment(progress, 0.72, 0.78) }}
                     >
                       {qrCells.map((isDark, idx) => (
-                        <i key={idx} className={isDark ? 'bg-[#1c1426]' : 'bg-transparent'} />
+                        <i key={idx} className={isDark ? 'k' : undefined} />
                       ))}
                     </div>
-                    <small className="text-[11px] font-semibold">Gate 4</small>
+                    <small>Gate 4</small>
                   </div>
                 </div>
               </div>
             </div>
+          </div>
 
-            {mapOpacity > 0.05 && (
-              <div
-                aria-label="Seat map preview"
-                className="w-full max-w-[420px] text-center transition-opacity"
-                style={{ opacity: mapOpacity }}
-              >
-                <div
-                  className="mx-[8%] mb-4 h-8 rounded-t-full border-t-2 pt-1.5 text-xs text-[#a79fb6]"
-                  style={{
-                    borderColor: 'var(--acc)',
-                    background: 'linear-gradient(#1d1630, transparent)',
-                  }}
-                >
-                  Stage
+          <div
+            aria-label="Seat map"
+            className="encore-map"
+            style={{
+              opacity: mapOpacity,
+              transform: `translate(-50%, -50%) translate(${mapX}px, ${mapY}px)`,
+            }}
+          >
+            <div className="encore-scr">Stage</div>
+            <div>
+              {Array.from({ length: SEAT_ROWS }, (_, r) => (
+                <div key={r} className="encore-seat-row">
+                  <em>{ROW_LETTERS[r]}</em>
+                  {seats
+                    .filter((seat) => seat.row === r)
+                    .map((seat) => {
+                      const classes = ['encore-seat'];
+                      if (seat.col === 4) classes.push('aisle');
+                      if (seat.row < revealedRows) classes.push('on');
+                      if (seat.isTaken && progress > 0.5) classes.push('tkn');
+                      if (seat.isChosen) {
+                        if (progress > 0.72) classes.push('bk');
+                        else if (progress > 0.58) classes.push('lock');
+                        else if (progress > 0.54) classes.push('sel');
+                      }
+                      return (
+                        <div
+                          key={`${seat.row}-${seat.col}`}
+                          className={classes.join(' ')}
+                          style={{ '--d': `${(seat.row * 3 + seat.col) * 14}ms` } as CSSProperties}
+                        />
+                      );
+                    })}
                 </div>
-                <div className="space-y-1.5">
-                  {Array.from({ length: SEAT_ROWS }, (_, r) => (
-                    <div key={r} className="flex items-center justify-center gap-1.5">
-                      <em className="w-4 text-xs text-[#a79fb6] not-italic">{ROW_LETTERS[r]}</em>
-                      {seats
-                        .filter((seat) => seat.row === r)
-                        .map((seat) => {
-                          const visible = seat.row < revealedRows;
-                          const taken = seat.isTaken && progress > 0.5;
-                          const booked = seat.isChosen && progress > 0.72;
-                          const locked = seat.isChosen && progress > 0.58 && progress <= 0.72;
-                          const selected = seat.isChosen && progress > 0.54 && progress <= 0.58;
-                          return (
-                            <span
-                              key={`${seat.row}-${seat.col}`}
-                              className={`h-5 w-5 rounded-t-md rounded-b-sm border transition-all ${
-                                seat.col === 4 ? 'mr-2.5' : ''
-                              } ${visible ? 'scale-100 opacity-100' : 'scale-50 opacity-0'} ${
-                                booked
-                                  ? 'border-[#2ecc8f] bg-[#2ecc8f]'
-                                  : locked
-                                    ? 'border-[#ffb547] bg-[#ffb547]'
-                                    : selected
-                                      ? 'encore-seat-selected border-[#ffb547] bg-[#ffb547]'
-                                      : taken
-                                        ? 'border-transparent bg-[#a79fb6]/35'
-                                        : 'border-[#ffffff22] bg-[#1d1630]'
-                              }`}
-                            />
-                          );
-                        })}
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-3 inline-block rounded-full border border-[#ffffff2e] bg-[#1d1630] px-4 py-1.5 text-xs text-[#f5eee2]">
-                  {chipLabel}
-                </div>
-              </div>
-            )}
+              ))}
+            </div>
+            <div className={chipClass}>{chipLabel}</div>
           </div>
 
           <div
             role="group"
-            aria-label="Choose a showcase category"
-            className="relative z-10 mt-6 flex flex-wrap justify-center gap-2"
-            style={{ opacity: railOpacity }}
+            aria-label="Choose an event"
+            className="encore-rail"
+            style={{
+              opacity: railOpacity,
+              pointerEvents: railOpacity > 0.05 ? 'auto' : 'none',
+            }}
           >
             {SHOWCASE_EVENTS.map((ev, index) => {
               const active = index === activeEventIndex;
@@ -504,11 +468,7 @@ export const TicketJourneyStage = ({ ctaHref, ctaLabel }: TicketJourneyStageProp
                     scrollToFraction(0.24 + ((index + 0.5) / 4) * 0.16);
                   }}
                   aria-pressed={active}
-                  className={`encore-focus rounded-full border px-4 py-1.5 text-sm font-semibold transition ${
-                    active
-                      ? 'border-transparent bg-[#ffb547] text-[#1c1426]'
-                      : 'border-[#ffffff2e] bg-[#1d1630] text-[#f5eee2] hover:bg-[#2a2142]'
-                  }`}
+                  className={active ? 'a' : undefined}
                 >
                   {ev.kind}
                 </button>
@@ -516,45 +476,36 @@ export const TicketJourneyStage = ({ ctaHref, ctaLabel }: TicketJourneyStageProp
             })}
           </div>
 
-          <div className="relative z-10 mt-6 flex w-full max-w-5xl items-end justify-between gap-4 px-2">
-            <div className="max-w-md">
-              <h2 className="font-display text-xl font-bold text-[#f5eee2] sm:text-3xl">
-                {activeStep?.[0]}
-              </h2>
-              <p className="mt-1 text-sm text-[#a79fb6]">{activeStep?.[1]}</p>
-            </div>
-            <div aria-hidden="true" className="hidden gap-2 sm:flex">
-              {JOURNEY_STEPS.map((_, index) => (
-                <span
-                  key={index}
-                  className={`h-2 w-2 rounded-full transition-transform ${
-                    index === activeStepIndex ? 'scale-150 bg-[#ffb547]' : 'bg-[#ffffff2e]'
-                  }`}
-                />
-              ))}
-            </div>
+          <div className="encore-hint" style={{ opacity: hintOpacity }}>
+            Scroll to follow the ticket
+          </div>
+
+          <div key={activeStepIndex} className="encore-cap in2">
+            <h2>{activeStep?.[0]}</h2>
+            <p>{activeStep?.[1]}</p>
+          </div>
+
+          <div aria-hidden="true" className="encore-dots">
+            {JOURNEY_STEPS.map((_, index) => (
+              <span key={index} className={index === activeStepIndex ? 'a' : undefined} />
+            ))}
           </div>
 
           <canvas
             ref={canvasRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-20"
+            className="pointer-events-none absolute inset-0 z-[9]"
           />
         </section>
       </div>
 
-      <section className="flex min-h-[55vh] flex-col items-center justify-center px-6 py-20 text-center">
-        <h2 className="font-display max-w-xl text-3xl leading-tight font-bold tracking-tight text-[#f5eee2] sm:text-5xl">
-          That was the fun part. Booking is plain and fast.
-        </h2>
-        <p className="mt-4 max-w-md text-base text-[#a79fb6]">
+      <section className="encore-end" id="end">
+        <h2>That was the fun part. Booking is plain and fast.</h2>
+        <p>
           The animation lives here on the landing page. Choosing a seat, holding it for five minutes
           and paying are quiet, simple screens.
         </p>
-        <Link
-          to={ctaHref}
-          className="encore-focus mt-8 inline-flex min-h-12 items-center rounded-full bg-[#f5eee2] px-7 py-3.5 text-base font-semibold text-[#120d1c] transition hover:bg-[#ffb547]"
-        >
+        <Link className="encore-cta" to={ctaHref}>
           {ctaLabel}
         </Link>
       </section>

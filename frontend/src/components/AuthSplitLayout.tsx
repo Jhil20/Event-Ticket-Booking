@@ -15,7 +15,7 @@ const getTabClass = (isActive: boolean): string =>
 
 /**
  * Split-screen Encore authentication shell matching `Encore_ log in or sign up.html`:
- * decorative theatre ticket panel on desktop alongside the centered auth form card.
+ * full-height 50/50 split with decorative theatre ticket panel on desktop alongside the 400px card.
  */
 export const AuthSplitLayout = ({ children }: AuthSplitLayoutProps): JSX.Element => {
   const navigate = useNavigate();
@@ -26,30 +26,28 @@ export const AuthSplitLayout = ({ children }: AuthSplitLayoutProps): JSX.Element
   const isLoginActive = location.pathname !== '/register';
 
   return (
-    <div className="grid min-h-[calc(100vh-4rem)] grid-cols-1 lg:grid-cols-2">
+    <div className="grid min-h-screen grid-cols-1 min-[861px]:grid-cols-2">
       <div
         aria-hidden="true"
-        className="hidden flex-col justify-between bg-[#1d1630] px-12 py-10 lg:flex"
+        className="hidden flex-col justify-between bg-[#1d1630] px-12 pt-20 pb-8 min-[861px]:flex"
         style={{
           backgroundImage:
             'radial-gradient(70% 55% at 50% 55%, color-mix(in srgb, #ffb547 24%, transparent), transparent 72%)',
         }}
       >
-        <span className="font-display text-2xl font-bold tracking-tight text-[#f5eee2]">
-          Encore
-        </span>
+        <div />
 
         <div className="flex justify-center py-8">
           <EncoreTicketCard notchBackground="#1d1630" />
         </div>
 
-        <blockquote className="max-w-md text-base text-[#a79fb6]">
-          “An account keeps your tickets in one place and lets you hold a seat for five minutes
-          while you pay.”
+        <blockquote className="max-w-[26em] text-base text-[#a79fb6]">
+          An account keeps your tickets in one place and lets you hold a seat for five minutes while
+          you pay.
         </blockquote>
       </div>
 
-      <div className="grid place-items-center px-4 py-8 sm:px-6 sm:py-12">
+      <div className="grid place-items-center px-6 pt-20 pb-8">
         <div className="w-full max-w-[400px]">
           <div
             role="tablist"

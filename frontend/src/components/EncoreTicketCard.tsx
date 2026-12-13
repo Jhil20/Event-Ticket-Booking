@@ -17,14 +17,14 @@ export const EncoreTicketCard = ({
     style={{ '--notch-bg': notchBackground } as CSSProperties}
     className={`encore-ticket-notches relative flex aspect-[1.9] w-full max-w-[380px] -rotate-4 rounded-2xl bg-[#f6ecd9] text-[13px] text-[#1c1426] shadow-[0_30px_60px_-24px_rgba(0,0,0,0.75)] ${className}`}
   >
-    <div className="min-w-0 flex-1 p-5 sm:px-6">
-      <span className="inline-block rounded-full bg-[#ffb547] px-3 py-0.5 text-xs font-semibold">
+    <div className="min-w-0 flex-1 px-[22px] py-5">
+      <span className="inline-block rounded-full bg-[#ffb547] px-3 py-0.5 text-[12px] font-semibold">
         Concert
       </span>
-      <p className="font-display my-2.5 text-[24px] leading-[1.05] font-bold tracking-tight sm:text-[26px]">
+      <p className="font-display mt-[10px] mb-[12px] text-[26px] leading-[1.05] font-bold tracking-[-0.02em]">
         Neon Parade Live
       </p>
-      <p className="text-sm leading-snug opacity-75">
+      <p className="opacity-70">
         Riverfront Arena
         <br />
         Sat 20 Dec, 8:00 pm
