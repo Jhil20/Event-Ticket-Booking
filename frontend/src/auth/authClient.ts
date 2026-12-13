@@ -1,3 +1,4 @@
+import { buildApiUrl } from '../config/env';
 import { clearStoredToken } from './tokenStorage';
 
 export type UserRole = 'USER' | 'ADMIN';
@@ -36,7 +37,7 @@ export const restoreSession = async (
   fetchFn: FetchLike = globalThis.fetch,
 ): Promise<AuthenticatedUser | null> => {
   try {
-    const response = await fetchFn('/api/auth/me', {
+    const response = await fetchFn(buildApiUrl('/auth/me'), {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -70,7 +71,7 @@ export const logoutSession = async (
   fetchFn: FetchLike = globalThis.fetch,
 ): Promise<void> => {
   try {
-    await fetchFn('/api/auth/logout', {
+    await fetchFn(buildApiUrl('/auth/logout'), {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,

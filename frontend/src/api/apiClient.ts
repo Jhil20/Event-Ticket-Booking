@@ -1,5 +1,5 @@
 import type { FetchLike } from '../auth/authClient';
-import { getApiBaseUrl } from '../config/env';
+import { buildApiUrl, getApiBaseUrl } from '../config/env';
 import { ApiError, NetworkError, parseBackendError } from './errors';
 
 export interface ApiRequestOptions {
@@ -21,18 +21,6 @@ export interface ApiClient {
   resetUnauthorizedGuard(): void;
   setOnUnauthorized(handler: (() => void) | undefined): void;
 }
-
-const isAbsoluteOrProtocolRelative = (path: string): boolean =>
-  /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(path.trim());
-
-const buildTargetUrl = (baseUrl: string, path: string): string => {
-  if (isAbsoluteOrProtocolRelative(path)) {
-    throw new Error('API paths must be relative to the configured API base URL');
-  }
-  const normalizedBase = baseUrl.replace(/\/+$/, '');
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  return `${normalizedBase}${normalizedPath}`;
-};
 
 const readParsedBody = async (
   response: Response,
@@ -95,7 +83,7 @@ export const createApiClient = (config: ApiClientConfig): ApiClient => {
     },
 
     async request<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-      const url = buildTargetUrl(baseUrl, path);
+      const url = buildApiUrl(path, baseUrl);
       const incomingHeaders = new Headers(options.headers);
       const headers: Record<string, string> = {};
 

@@ -1,19 +1,8 @@
 import type { Server } from 'node:http';
 import type { Express } from 'express';
-import { createApp } from './app';
-import { AuthService } from './auth/authService';
-import { BcryptPasswordHasher } from './auth/bcryptPasswordHasher';
-import { JwtTokenService } from './auth/jwtTokenService';
 import { loadConfig, parseConfig, type AppConfig } from './config/env';
-import { BookingsService } from './bookings/bookingsService';
-import { createDatabaseClient, createPrismaClient } from './db/prisma';
-import { EventsService } from './events/eventsService';
-import { EventQueryService } from './events/eventQueryService';
-import { PrismaBookingRepository } from './repositories/prismaBookingRepository';
-import { PrismaEventRepository } from './repositories/prismaEventRepository';
-import { PrismaTokenRevocationStore } from './repositories/prismaTokenRevocationStore';
-import { PrismaUserRepository } from './repositories/prismaUserRepository';
-import { systemClock } from './utils/clock';
+import { createConfiguredApp } from './createConfiguredApp';
+import { createPrismaClient } from './db/prisma';
 
 /**
  * Optional overrides used when testing server bootstrap without side effects.
@@ -39,48 +28,7 @@ export const bootstrapServer = async (
     throw err;
   }
 
-  const tokenService = new JwtTokenService({
-    secret: config.jwtSecret,
-    expiresIn: config.jwtExpiresIn,
-    clock: systemClock,
-  });
-
-  const tokenRevocationStore = new PrismaTokenRevocationStore(prisma);
-
-  const authService = new AuthService({
-    userRepository: new PrismaUserRepository(prisma),
-    passwordHasher: new BcryptPasswordHasher(),
-    tokenService,
-    tokenRevocationStore,
-    reservedAdminEmail: config.adminEmail,
-  });
-
-  const eventRepository = new PrismaEventRepository(prisma);
-  const eventsService = new EventsService({
-    eventRepository,
-    clock: systemClock,
-  });
-  const eventQueryService = new EventQueryService({
-    eventRepository,
-    clock: systemClock,
-  });
-  const bookingRepository = new PrismaBookingRepository(prisma);
-  const bookingsService = new BookingsService({
-    bookingRepository,
-    bookingOperationsRepository: bookingRepository,
-    clock: systemClock,
-  });
-
-  const app = createApp({
-    db: createDatabaseClient(prisma),
-    clock: systemClock,
-    authService,
-    eventsService,
-    eventQueryService,
-    bookingsService,
-    tokenVerifier: tokenService,
-    tokenRevocationStore,
-  });
+  const app = createConfiguredApp(config, prisma);
 
   const listenFn =
     options.listen ??

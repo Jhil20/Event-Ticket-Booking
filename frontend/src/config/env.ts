@@ -21,6 +21,9 @@ const readNodeTestEnv = (key: string): string | undefined => {
   return typeof value === 'string' ? value : undefined;
 };
 
+const isAbsoluteOrProtocolRelative = (path: string): boolean =>
+  /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(path.trim());
+
 /**
  * Resolves the configured API base URL from Vite or Node test environment variables.
  * Never holds secrets or credentials.
@@ -36,4 +39,16 @@ export const getApiBaseUrl = (): string => {
   }
 
   return DEFAULT_API_BASE_URL;
+};
+
+/**
+ * Builds a request URL relative to the configured API base URL while rejecting absolute URLs.
+ */
+export const buildApiUrl = (path: string, baseUrlOverride?: string): string => {
+  if (isAbsoluteOrProtocolRelative(path)) {
+    throw new Error('API paths must be relative to the configured API base URL');
+  }
+  const normalizedBase = (baseUrlOverride ?? getApiBaseUrl()).replace(/\/+$/, '');
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${normalizedBase}${normalizedPath}`;
 };
