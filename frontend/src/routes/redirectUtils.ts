@@ -43,6 +43,21 @@ export const sanitizeNextPath = (rawNext: string | null | undefined): string => 
 };
 
 /**
+ * Resolves the safe post-login / authenticated landing path for the user's role.
+ * Admins are directed to `/admin` unless `?next=` explicitly targets an `/admin` route.
+ */
+export const resolveAuthenticatedRedirect = (
+  role: 'USER' | 'ADMIN' | undefined,
+  rawNext: string | null | undefined,
+): string => {
+  const safeNext = sanitizeNextPath(rawNext);
+  if (role === 'ADMIN') {
+    return safeNext === '/admin' || safeNext.startsWith('/admin/') ? safeNext : '/admin';
+  }
+  return safeNext;
+};
+
+/**
  * Builds `/login?next=<encodedPath>` while preserving query/hash and preventing open redirects.
  */
 export const buildLoginRedirectUrl = (pathname: string, search = '', hash = ''): string => {

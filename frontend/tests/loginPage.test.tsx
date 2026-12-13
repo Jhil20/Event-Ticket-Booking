@@ -177,4 +177,31 @@ describe('Group D — Login form', () => {
       screen.queryByRole('heading', { level: 1, name: /welcome back/i }),
     ).not.toBeInTheDocument();
   });
+
+  it('42b. logging in as ADMIN redirects to /admin (not /events)', async () => {
+    server.use(
+      http.post('/api/auth/login', () =>
+        HttpResponse.json({
+          token: createTestJwt({ sub: 'a1', role: 'ADMIN' }),
+          user: {
+            id: 'a1',
+            email: 'admin@example.com',
+            role: 'ADMIN',
+            createdAt: '2026-12-12T10:00:00.000Z',
+          },
+        }),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderLogin('/login');
+
+    await user.type(screen.getByLabelText(/email/i), 'admin@example.com');
+    await user.type(screen.getByLabelText('Password'), 'AdminPass123!');
+    await user.click(screen.getByRole('button', { name: /^log in$/i }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /admin dashboard/i }),
+    ).toBeInTheDocument();
+  });
 });

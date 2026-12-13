@@ -204,7 +204,7 @@ export const AuthProvider = ({ children, fetchFn }: AuthProviderProps): JSX.Elem
   useEffect(() => clearExpiryTimer, [clearExpiryTimer]);
 
   const login = useCallback(
-    async (input: LoginPayload): Promise<void> => {
+    async (input: LoginPayload): Promise<AuthSessionUser> => {
       const response = await authApi.login(input);
       saveStoredToken(response.token);
       apiClient.resetUnauthorizedGuard();
@@ -212,6 +212,7 @@ export const AuthProvider = ({ children, fetchFn }: AuthProviderProps): JSX.Elem
       setSessionMessage(null);
       setStatus('authenticated');
       scheduleExpiryCheck(response.token);
+      return response.user;
     },
     [apiClient, authApi, scheduleExpiryCheck],
   );

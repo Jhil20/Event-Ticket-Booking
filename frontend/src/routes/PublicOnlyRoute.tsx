@@ -1,17 +1,17 @@
 import type { JSX } from 'react';
 import { Navigate, Outlet, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { sanitizeNextPath } from './redirectUtils';
+import { resolveAuthenticatedRedirect } from './redirectUtils';
 
 /**
  * Redirects already-authenticated users away from `/login` and `/register`.
  */
 export const PublicOnlyRoute = (): JSX.Element => {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const [searchParams] = useSearchParams();
 
   if (status === 'authenticated') {
-    const nextPath = sanitizeNextPath(searchParams.get('next'));
+    const nextPath = resolveAuthenticatedRedirect(user?.role, searchParams.get('next'));
     return <Navigate to={nextPath} replace />;
   }
 

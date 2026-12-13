@@ -52,6 +52,20 @@ describe('Group E — Route protection', () => {
     ).toBeInTheDocument();
   });
 
+  it('46b. logged-in ADMIN is blocked from booking/ticket routes (/, /events, /events/:id, /tickets) and redirected to /admin', async () => {
+    saveStoredToken(createTestJwt({ sub: 'u-admin', role: 'ADMIN' }));
+
+    for (const path of ['/', '/events', '/events/123', '/tickets']) {
+      const { unmount } = render(<App initialEntries={[path]} />);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: /admin dashboard/i }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /get tickets/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /my tickets/i })).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it('47. while restoring session, protected routes show a loading state and do not flash Login', async () => {
     saveStoredToken(createTestJwt({ sub: 'u-restoring', role: 'USER' }));
     server.use(

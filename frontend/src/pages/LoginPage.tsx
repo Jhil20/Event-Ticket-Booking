@@ -7,7 +7,7 @@ import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { useAuth } from '../hooks/useAuth';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { sanitizeNextPath } from '../routes/redirectUtils';
+import { resolveAuthenticatedRedirect } from '../routes/redirectUtils';
 import { validateEmail, validateLoginPassword } from '../validation/authValidation';
 
 /**
@@ -51,8 +51,8 @@ export const LoginPage = (): JSX.Element => {
     setIsSubmitting(true);
 
     try {
-      await login({ email: email.trim(), password });
-      const target = sanitizeNextPath(searchParams.get('next'));
+      const loggedInUser = await login({ email: email.trim(), password });
+      const target = resolveAuthenticatedRedirect(loggedInUser.role, searchParams.get('next'));
       void navigate(target, { replace: true });
     } catch (error) {
       if (error instanceof ApiError) {

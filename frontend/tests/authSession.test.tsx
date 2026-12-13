@@ -96,7 +96,12 @@ describe('Frontend revisit session continuity and logout (Group H)', () => {
     render(<App fetchFn={mockFetch} />);
 
     const logoutButton = await screen.findByRole('button', { name: /log out/i });
-    expect(screen.getByRole('link', { name: /^admin$/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^events$/i })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('link', { name: /^add event$/i })).toHaveAttribute(
+      'href',
+      '/admin/new',
+    );
+    expect(screen.queryByRole('link', { name: /get tickets/i })).not.toBeInTheDocument();
 
     await user.click(logoutButton);
 

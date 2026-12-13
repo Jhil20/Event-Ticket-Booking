@@ -9,7 +9,7 @@ export interface AuthContextValue {
   status: AuthStatus;
   isLoading: boolean;
   sessionMessage: string | null;
-  login: (input: LoginPayload) => Promise<void>;
+  login: (input: LoginPayload) => Promise<AuthSessionUser>;
   register: (input: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   clearSessionMessage: () => void;

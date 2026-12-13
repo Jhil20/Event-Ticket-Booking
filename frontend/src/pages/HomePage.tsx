@@ -9,10 +9,10 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
  */
 export const HomePage = (): JSX.Element => {
   useDocumentTitle('Encore — Event Ticket Booking');
-  const { status } = useAuth();
+  const { status, user } = useAuth();
 
   if (status === 'authenticated') {
-    return <Navigate to="/events" replace />;
+    return <Navigate to={user?.role === 'ADMIN' ? '/admin' : '/events'} replace />;
   }
 
   return <TicketJourneyStage ctaHref="/login?next=%2Fevents" ctaLabel="Sign in to browse events" />;

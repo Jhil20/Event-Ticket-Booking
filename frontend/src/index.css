@@ -1585,3 +1585,356 @@ input:focus-visible {
   vertical-align: -1px;
   border: 1px solid var(--line);
 }
+
+/* ---------- Encore Admin (M12) & Solid App Header ---------- */
+.encore-app-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  padding: calc(14px + env(safe-area-inset-top, 0px)) clamp(16px, 4vw, 48px) 14px;
+}
+
+.encore-admin-logo-badge {
+  font:
+    600 0.72rem 'Bricolage Grotesque',
+    system-ui,
+    sans-serif;
+  background: var(--acc);
+  color: var(--ink);
+  padding: 2px 8px;
+  border-radius: 99px;
+  margin-left: 8px;
+  vertical-align: middle;
+  letter-spacing: 0;
+}
+
+.encore-admin-av {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--acc);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.encore-admin-main {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 4vw, 48px) calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+.encore-admin-nav-link {
+  padding: 8px 16px;
+  border-radius: 99px;
+  text-decoration: none;
+  font-weight: 600;
+  color: var(--mut);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.encore-admin-nav-link:hover {
+  color: var(--tx);
+}
+
+.encore-admin-nav-link.is-active {
+  background: var(--tx);
+  color: var(--bg);
+}
+
+.encore-admin-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.encore-admin-h1 {
+  font:
+    700 clamp(1.8rem, 4vw, 2.5rem) / 1.05 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -0.02em;
+}
+
+.encore-admin-h2 {
+  font:
+    700 1.25rem Fraunces,
+    Georgia,
+    serif;
+  margin-bottom: 12px;
+}
+
+.encore-admin-sub {
+  color: var(--mut);
+  margin: 6px 0 22px;
+}
+
+.encore-admin-btn {
+  display: inline-block;
+  border: 0;
+  border-radius: 12px;
+  background: var(--acc);
+  color: var(--ink);
+  font-weight: 800;
+  padding: 11px 20px;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+  transition:
+    opacity 0.15s,
+    transform 0.12s;
+}
+
+.encore-admin-btn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.encore-admin-btn.is-ghost {
+  background: transparent;
+  color: var(--tx);
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.encore-admin-btn.is-danger {
+  background: var(--err);
+  color: var(--ink);
+}
+
+.encore-admin-btn.is-sm {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  border-radius: 9px;
+}
+
+.encore-admin-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.encore-admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.encore-admin-st {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--srf);
+  border: 1px solid var(--line);
+}
+
+.encore-admin-st small {
+  color: var(--mut);
+  font-size: 0.86rem;
+}
+
+.encore-admin-st b {
+  display: block;
+  font:
+    700 1.8rem / 1.2 Fraunces,
+    Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.encore-admin-tool {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.encore-admin-select,
+.encore-admin-in {
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--srf);
+  color: var(--tx);
+  padding: 0 12px;
+}
+
+.encore-admin-in {
+  width: 100%;
+}
+
+.encore-admin-in[aria-invalid='true'] {
+  border-color: var(--err);
+}
+
+.encore-admin-tw {
+  overflow-x: auto;
+  padding: 6px 8px;
+}
+
+.encore-admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 820px;
+}
+
+.encore-admin-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--mut);
+  font-size: 0.84rem;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.encore-admin-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.93rem;
+  vertical-align: middle;
+}
+
+.encore-admin-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.encore-admin-table td b {
+  display: block;
+}
+
+.encore-admin-table td small {
+  display: block;
+  color: var(--mut);
+}
+
+.encore-admin-th {
+  width: 64px;
+  height: 44px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.encore-admin-th svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.encore-admin-ac {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.encore-admin-pill {
+  display: inline-block;
+  padding: 3px 11px;
+  border-radius: 99px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.encore-admin-pill.is-ok {
+  color: var(--ok);
+}
+
+.encore-admin-pill.is-hot {
+  color: var(--acc);
+}
+
+.encore-admin-empty {
+  text-align: center;
+  color: var(--mut);
+  padding: 36px 12px !important;
+}
+
+.encore-admin-al {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--acc);
+  background: color-mix(in srgb, var(--acc) 12%, transparent);
+  margin: 4px 0;
+}
+
+.encore-admin-al.is-err {
+  border-color: var(--err);
+  background: color-mix(in srgb, var(--err) 12%, transparent);
+}
+
+.encore-admin-ab {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.encore-admin-sec {
+  margin-top: 26px;
+}
+
+.encore-admin-fg {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+}
+
+.encore-admin-f label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.88rem;
+  margin-bottom: 6px;
+}
+
+.encore-admin-msg {
+  min-height: 1.2em;
+  font-size: 0.84rem;
+  color: var(--err);
+  margin-top: 5px;
+}
+
+.encore-admin-stp {
+  display: flex;
+  gap: 6px;
+}
+
+.encore-admin-stp button {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.encore-admin-stp .encore-admin-in {
+  text-align: center;
+  flex: 1;
+  min-width: 60px;
+}
+
+.encore-admin-tot {
+  font:
+    700 1.6rem Fraunces,
+    Georgia,
+    serif;
+}
+
+.encore-admin-bar-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}

@@ -8,13 +8,17 @@ const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
     isActive ? 'font-semibold text-[#ffb547]' : 'text-[#f5eee2] hover:text-[#ffb547]'
   }`;
 
+const adminPillClass = (isActive: boolean): string =>
+  `encore-focus encore-admin-nav-link${isActive ? ' is-active' : ''}`;
+
 const getTicketsCtaClass =
   'encore-focus rounded-full bg-[#f5eee2] px-[18px] py-[9px] text-[0.95rem] font-semibold text-[#120d1c] transition hover:bg-[#ffb547]';
 
 /**
- * Responsive Encore application shell rendering the minimal Encore header (`Encore`, `Sign in`,
- * `Get tickets`, plus role-aware `Admin` and `Log out` when authenticated) without Home, Events,
- * or status box clutter.
+ * Responsive Encore application shell rendering the unified role-aware header:
+ * - Unauthenticated: `Encore`, `Sign in`, `Get tickets`
+ * - Customer (`USER`): `Encore`, `My tickets`, `Get tickets`, `Log out`
+ * - Admin (`ADMIN`): `Encore Admin`, `Events`, `Add event`, avatar badge, `Log out` (no booking/ticket links)
  */
 export const AppShell = (): JSX.Element => {
   const { user, status, logout } = useAuth();
@@ -28,6 +32,11 @@ export const AppShell = (): JSX.Element => {
   const isMobileMenuOpen = openedOnPath === location.pathname;
   const isHomeRoute = location.pathname === '/';
   const isAuthRoute = location.pathname === '/login' || location.pathname === '/register';
+  const isOverlayHeader = isHomeRoute || isAuthRoute;
+  const isAdmin = status === 'authenticated' && user?.role === 'ADMIN';
+  const isCustomer = status === 'authenticated' && user?.role !== 'ADMIN';
+  const isAdminEventsActive =
+    location.pathname === '/admin' || location.pathname.startsWith('/admin/events');
 
   useEffect(() => {
     if (!isMobileMenuOpen) {
@@ -59,17 +68,28 @@ export const AppShell = (): JSX.Element => {
 
   const renderLinks = (closeOnSelect: boolean): JSX.Element => (
     <>
-      {status === 'authenticated' && user?.role === 'ADMIN' && (
-        <NavLink
-          to="/admin"
-          className={navLinkClass}
-          onClick={() => closeOnSelect && setOpenedOnPath(null)}
-        >
-          Admin
-        </NavLink>
+      {isAdmin && (
+        <>
+          <NavLink
+            to="/admin"
+            end
+            aria-current={isAdminEventsActive ? 'page' : undefined}
+            className={() => adminPillClass(isAdminEventsActive)}
+            onClick={() => closeOnSelect && setOpenedOnPath(null)}
+          >
+            Events
+          </NavLink>
+          <NavLink
+            to="/admin/new"
+            className={({ isActive }) => adminPillClass(isActive)}
+            onClick={() => closeOnSelect && setOpenedOnPath(null)}
+          >
+            Add event
+          </NavLink>
+        </>
       )}
 
-      {status === 'authenticated' && (
+      {isCustomer && (
         <>
           <NavLink
             to="/tickets"
@@ -118,17 +138,24 @@ export const AppShell = (): JSX.Element => {
         Skip to main content
       </a>
 
-      <header className="encore-nav">
+      <header className={isOverlayHeader ? 'encore-nav' : 'encore-app-header'}>
         <nav
           aria-label="Main navigation"
           className="flex flex-wrap items-center justify-between gap-4"
         >
-          <Link to="/" className="encore-focus encore-logo text-[#f5eee2]">
+          <Link to={isAdmin ? '/admin' : '/'} className="encore-focus encore-logo text-[#f5eee2]">
             Encore
+            {isAdmin && <small className="encore-admin-logo-badge">Admin</small>}
           </Link>
 
-          <div className="hidden items-center gap-[22px] md:flex">
+          <div className="hidden items-center gap-[18px] md:flex">
             {renderLinks(false)}
+
+            {isAdmin && (
+              <span className="encore-admin-av" title="Box office admin" aria-hidden="true">
+                A
+              </span>
+            )}
 
             {status === 'authenticated' && (
               <button
@@ -177,11 +204,7 @@ export const AppShell = (): JSX.Element => {
         </nav>
       </header>
 
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className={`outline-none ${isHomeRoute || isAuthRoute ? '' : 'pt-16'}`}
-      >
+      <main id="main-content" tabIndex={-1} className="outline-none">
         <Outlet />
       </main>
     </div>

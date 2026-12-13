@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
 import { saveStoredToken } from '../src/auth/tokenStorage';
@@ -34,16 +34,22 @@ describe('Group F — App shell and navigation', () => {
     expect(screen.queryByText(/signed in as/i)).not.toBeInTheDocument();
   });
 
-  it('53. logged in as ADMIN: shows Admin link as well without Home, Events, or status box', async () => {
+  it('53. logged in as ADMIN: shows unified Encore Admin header (Events, Add event, Log out) without Get tickets or My tickets', async () => {
     saveStoredToken(createTestJwt({ sub: 'a1', role: 'ADMIN' }));
-    render(<App initialEntries={['/']} />);
+    render(<App initialEntries={['/admin']} />);
 
     expect(await screen.findByRole('button', { name: /log out/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /get tickets/i })).toHaveAttribute('href', '/events');
-    expect(screen.getByRole('link', { name: /^admin$/i })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^home$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^events$/i })).not.toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: /main navigation/i });
+    expect(within(nav).getByRole('link', { name: /^events$/i })).toHaveAttribute('href', '/admin');
+    expect(within(nav).getByRole('link', { name: /^add event$/i })).toHaveAttribute(
+      'href',
+      '/admin/new',
+    );
+    expect(within(nav).queryByRole('link', { name: /get tickets/i })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: /my tickets/i })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: /^home$/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/signed in as/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('navigation')).toHaveLength(1);
   });
 
   it('54. current page link is marked with aria-current="page"', () => {
