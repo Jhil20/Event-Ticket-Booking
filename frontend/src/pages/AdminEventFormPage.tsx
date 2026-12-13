@@ -1,15 +1,22 @@
-import { useEffect, useState, type FormEvent, type JSX } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { createEvent, updateEvent } from '../api/adminEventsApi';
 import { ApiError } from '../api/errors';
-import { getUpcomingEvents, type PublicEvent } from '../api/eventsApi';
+import {
+  getEventSeats,
+  getUpcomingEvents,
+  type EventSeatsResponse,
+  type PublicEvent,
+} from '../api/eventsApi';
 import { Alert } from '../components/Alert';
+import { EncoreDateTimePicker } from '../components/EncoreDateTimePicker';
 import { SeatMap } from '../components/SeatMap';
 import { StageDiagram } from '../components/StageDiagram';
 import { TicketPrinterLoader } from '../components/TicketPrinterLoader';
 import { useApiClient } from '../hooks/useApiClient';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { EVENT_CATEGORIES, getCategoryMeta, type EventCategory } from '../utils/categoryTheme';
+import { generateUniqueEventCode } from '../utils/eventCode';
 
 interface FormLocationState {
   event?: PublicEvent;
@@ -38,8 +45,10 @@ const toDatetimeLocalValue = (isoOrMs: string | number): string => {
 const defaultFutureLocalDatetime = (): string => toDatetimeLocalValue(Date.now() + 14 * 86_400_000);
 
 /**
- * Create & Edit event form replicating Encore Admin_ events.html (`#new` and `#edit/:id`)
- * with live Rows × Cols seat map preview in Create mode and strict backend validation.
+ * Create & Edit event form matching Encore Admin_ events.html:
+ * - Auto-generated non-editable unique ENC-XXXXXX code on Add event
+ * - Customized dark-theatre Date & Time Picker preventing previous dates
+ * - Live Rows × Cols seat map preview in Create mode & read-only SeatMap preview in Edit mode
  */
 export const AdminEventFormPage = (): JSX.Element => {
   const { id } = useParams<{ id: string }>();
@@ -54,61 +63,107 @@ export const AdminEventFormPage = (): JSX.Element => {
   const [isLoading, setIsLoading] = useState(isEdit && !routeEvent);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [code, setCode] = useState(routeState?.event?.code ?? '');
-  const [name, setName] = useState(routeState?.event?.name ?? '');
-  const [category, setCategory] = useState<EventCategory>(routeState?.event?.category ?? 'concert');
-  const [venue, setVenue] = useState(routeState?.event?.venue ?? '');
+  const lastCreateLocationKeyRef = useRef<string>(location.key);
+
+  const [code, setCode] = useState<string>(() =>
+    isEdit ? (routeEvent?.code ?? '') : generateUniqueEventCode(),
+  );
+  const [name, setName] = useState(routeEvent?.name ?? '');
+  const [category, setCategory] = useState<EventCategory>(routeEvent?.category ?? 'concert');
+  const [venue, setVenue] = useState(routeEvent?.venue ?? '');
   const [startsAtLocal, setStartsAtLocal] = useState(
-    routeState?.event
-      ? toDatetimeLocalValue(routeState.event.startsAt)
-      : defaultFutureLocalDatetime(),
+    routeEvent ? toDatetimeLocalValue(routeEvent.startsAt) : defaultFutureLocalDatetime(),
   );
   const [priceRupees, setPriceRupees] = useState(
-    routeState?.event ? String(Math.round(routeState.event.priceInPaise / 100)) : '',
+    routeEvent ? String(Math.round(routeEvent.priceInPaise / 100)) : '',
   );
 
   const [rowsInput, setRowsInput] = useState('8');
   const [colsInput, setColsInput] = useState('12');
 
+  const [editSeatsData, setEditSeatsData] = useState<EventSeatsResponse | null>(null);
+  const [editSeatCapacityFallback, setEditSeatCapacityFallback] = useState<number>(
+    routeEvent?.seatsAvailable ?? 0,
+  );
+
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const knownCodesRef = useRef<Set<string>>(new Set());
+
   useDocumentTitle(isEdit ? `Encore Admin: edit ${name || 'event'}` : 'Encore Admin: add event');
 
+  // Ensure a fresh unique ENC-XXXXXX code whenever entering/re-clicking Add event
   useEffect(() => {
-    if (!isEdit || !id) return;
-    if (routeEvent && routeEvent.id === id) return;
-
+    if (isEdit) return;
     let cancelled = false;
+
+    if (lastCreateLocationKeyRef.current !== location.key) {
+      lastCreateLocationKeyRef.current = location.key;
+      setCode(generateUniqueEventCode(knownCodesRef.current));
+    }
 
     getUpcomingEvents(apiClient)
       .then((response) => {
         if (cancelled) return;
-        const found = response.events.find((item) => item.id === id);
-        if (!found) {
-          setLoadError('Event not found.');
-          return;
-        }
-        setCode(found.code);
-        setName(found.name);
-        setCategory(found.category);
-        setVenue(found.venue);
-        setStartsAtLocal(toDatetimeLocalValue(found.startsAt));
-        setPriceRupees(String(Math.round(found.priceInPaise / 100)));
-        setLoadError(null);
+        const existing = new Set(response.events.map((item) => item.code.toUpperCase()));
+        knownCodesRef.current = existing;
+        setCode((prev) =>
+          existing.has(prev.toUpperCase()) ? generateUniqueEventCode(existing) : prev,
+        );
       })
-      .catch((err: unknown) => {
+      .catch(() => {
+        // Non-blocking: session-unique ENC-XXXXXX remains valid and 409 regenerates on submit
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [apiClient, isEdit, location.key]);
+
+  // Load event details (if missing from router state) and live seat occupancy in Edit mode
+  useEffect(() => {
+    if (!isEdit || !id) return;
+
+    let cancelled = false;
+
+    const loadEditContext = async (): Promise<void> => {
+      try {
+        if (!routeEvent || routeEvent.id !== id) {
+          const response = await getUpcomingEvents(apiClient);
+          if (cancelled) return;
+          const found = response.events.find((item) => item.id === id);
+          if (!found) {
+            setLoadError('Event not found.');
+            return;
+          }
+          setCode(found.code);
+          setName(found.name);
+          setCategory(found.category);
+          setVenue(found.venue);
+          setStartsAtLocal(toDatetimeLocalValue(found.startsAt));
+          setPriceRupees(String(Math.round(found.priceInPaise / 100)));
+          setEditSeatCapacityFallback(found.seatsAvailable);
+          setLoadError(null);
+        }
+
+        const seatsRes = await getEventSeats(apiClient, id);
         if (!cancelled) {
+          setEditSeatsData(seatsRes);
+        }
+      } catch (err: unknown) {
+        if (!cancelled && (!routeEvent || routeEvent.id !== id)) {
           setLoadError(err instanceof Error ? err.message : 'Unable to load event.');
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) {
           setIsLoading(false);
         }
-      });
+      }
+    };
 
+    void loadEditContext();
     return () => {
       cancelled = true;
     };
@@ -147,10 +202,8 @@ export const AdminEventFormPage = (): JSX.Element => {
     const parsedDate = new Date(startsAtLocal);
     const priceNum = Number(priceRupees);
 
-    if (normalizedCode.length === 0) {
-      nextErrors.code = 'Enter the event code.';
-    } else if (!CODE_REGEX.test(normalizedCode)) {
-      nextErrors.code = 'Use letters, digits, and hyphens only.';
+    if (normalizedCode.length === 0 || !CODE_REGEX.test(normalizedCode)) {
+      nextErrors.code = 'Unable to generate a valid event code.';
     }
 
     if (trimmedName.length < 1) {
@@ -221,6 +274,7 @@ export const AdminEventFormPage = (): JSX.Element => {
           priceInPaise,
           seatsAvailable: totalSeats,
         });
+        knownCodesRef.current.add(created.code.toUpperCase());
         navigate(`/admin/events/${created.id}`, {
           state: {
             event: {
@@ -239,7 +293,15 @@ export const AdminEventFormPage = (): JSX.Element => {
       }
     } catch (err: unknown) {
       if (err instanceof ApiError) {
-        setSubmitError(err.message);
+        if (!isEdit && err.statusCode === 409) {
+          knownCodesRef.current.add(normalizedCode);
+          setCode(generateUniqueEventCode(knownCodesRef.current));
+          setSubmitError(
+            'That generated code was already in use — a fresh code has been assigned. Please try saving again.',
+          );
+        } else {
+          setSubmitError(err.message);
+        }
       } else {
         setSubmitError(err instanceof Error ? err.message : 'Unable to save event.');
       }
@@ -260,7 +322,7 @@ export const AdminEventFormPage = (): JSX.Element => {
     return (
       <div className="encore-admin-main">
         <p className="mb-4">
-          <Link to="/admin" className="encore-focus text-[#ffb547] hover:underline">
+          <Link to="/admin" className="encore-focus hover:underline">
             ← Back
           </Link>
         </p>
@@ -270,13 +332,18 @@ export const AdminEventFormPage = (): JSX.Element => {
   }
 
   const categoryAccent = getCategoryMeta(category).accent;
+  const editTakenSeats = editSeatsData?.takenSeats ?? [];
+  const editMySeats = editSeatsData?.mySeats ?? [];
+  const editBookedCount = editTakenSeats.length + editMySeats.length;
+  const editFreeSeats = editSeatsData?.seatsAvailable ?? editSeatCapacityFallback;
+  const editTotalSeats = editBookedCount + editFreeSeats;
 
   return (
     <div className="encore-admin-main">
       <p className="mb-3">
         <Link
           to={isEdit && id ? `/admin/events/${id}` : '/admin'}
-          className="encore-focus text-[#ffb547] hover:underline"
+          className="encore-focus hover:underline"
         >
           ← Back
         </Link>
@@ -285,7 +352,7 @@ export const AdminEventFormPage = (): JSX.Element => {
       <h1 className="encore-admin-h1">{isEdit ? 'Edit event' : 'Add event'}</h1>
       <p className="encore-admin-sub">
         {isEdit
-          ? 'Changes apply to the event page straight away.'
+          ? 'Changes apply to the event page and the seat map straight away.'
           : 'Fill in the details and set up the seating.'}
       </p>
 
@@ -303,10 +370,10 @@ export const AdminEventFormPage = (): JSX.Element => {
               <label htmlFor="event-code">Event code</label>
               <input
                 id="event-code"
+                readOnly
+                aria-readonly="true"
                 className="encore-focus encore-admin-in"
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="NEON-2027"
                 aria-invalid={Boolean(errors.code)}
               />
               <div className="encore-admin-msg" aria-live="polite">
@@ -363,13 +430,12 @@ export const AdminEventFormPage = (): JSX.Element => {
 
             <div className="encore-admin-f">
               <label htmlFor="event-starts-at">Date and time</label>
-              <input
+              <EncoreDateTimePicker
                 id="event-starts-at"
-                type="datetime-local"
-                className="encore-focus encore-admin-in"
                 value={startsAtLocal}
-                onChange={(e) => setStartsAtLocal(e.target.value)}
-                aria-invalid={Boolean(errors.startsAt)}
+                onChange={setStartsAtLocal}
+                invalid={Boolean(errors.startsAt)}
+                disablePast
               />
               <div className="encore-admin-msg" aria-live="polite">
                 {errors.startsAt ?? ''}
@@ -397,18 +463,46 @@ export const AdminEventFormPage = (): JSX.Element => {
         </div>
 
         {isEdit ? (
-          <div className="encore-pan encore-admin-sec">
-            <h2 className="encore-admin-h2">Seats and capacity</h2>
-            <p className="text-sm text-[#a79fb6]">
-              Seat capacity cannot be edited directly here. To add more seats, open the{' '}
-              <Link
-                to={`/admin/events/${id ?? ''}`}
-                className="encore-focus text-[#ffb547] underline"
-              >
+          <div
+            className="encore-pan encore-admin-sec"
+            style={{ ['--c' as string]: categoryAccent }}
+          >
+            <h2 className="encore-admin-h2">Seats and layout</h2>
+            <p className="encore-admin-sub" style={{ marginTop: '-6px' }}>
+              Seat capacity cannot be reduced here. To add more seats, open{' '}
+              <Link to={`/admin/events/${id ?? ''}`} className="encore-focus underline">
                 Manage event
               </Link>{' '}
-              page and use Add seats.
+              and use Add seats.
             </p>
+
+            <div className="encore-admin-stats" style={{ marginBottom: '18px' }}>
+              <div className="encore-admin-st">
+                <small>Total seats</small>
+                <b>{editTotalSeats}</b>
+              </div>
+              <div className="encore-admin-st">
+                <small>Seats booked</small>
+                <b>{editBookedCount}</b>
+              </div>
+              <div className="encore-admin-st">
+                <small>Seats free</small>
+                <b>{editFreeSeats}</b>
+              </div>
+            </div>
+
+            <div className="encore-stg">
+              <StageDiagram category={category} />
+            </div>
+            <SeatMap
+              seatsAvailable={editFreeSeats}
+              takenSeats={editTakenSeats}
+              mySeats={editMySeats}
+              selectedSeats={[]}
+              onToggleSeat={() => {}}
+              disabled
+              legendMode="admin"
+            />
           </div>
         ) : (
           <div
@@ -510,6 +604,9 @@ export const AdminEventFormPage = (): JSX.Element => {
                   selectedSeats={[]}
                   onToggleSeat={() => {}}
                   disabled
+                  legendMode="admin"
+                  gridRows={parsedRows}
+                  gridCols={parsedCols}
                 />
               </div>
             )}

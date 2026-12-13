@@ -1,4 +1,4 @@
-import type { EventQuery } from '../events/eventQueryBuilder';
+import type { EventQuery, PaginatedEventQuery } from '../events/eventQueryBuilder';
 
 export type EventCategory = 'concert' | 'conference' | 'sports' | 'theatre';
 
@@ -25,10 +25,48 @@ export interface EventQueryResult {
 }
 
 /**
+ * Pagination metadata returned by backend-paginated upcoming event queries.
+ */
+export interface EventPaginationMeta {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+/**
+ * Global summary counts across all upcoming events.
+ */
+export interface EventStatsSummary {
+  totalEvents: number;
+  onSaleCount: number;
+  soldOutCount: number;
+  totalSeatsAvailable: number;
+}
+
+/**
+ * Paginated repository result for upcoming events and summary stats.
+ */
+export interface PaginatedEventQueryResult {
+  events: EventListItem[];
+  pagination: EventPaginationMeta;
+  stats: EventStatsSummary;
+}
+
+/**
  * Read-only query persistence contract used by EventQueryService.
  */
 export interface EventQueryRepository {
   find(query: EventQuery): Promise<EventQueryResult>;
+}
+
+/**
+ * Read-only paginated query persistence contract used by EventQueryService.
+ */
+export interface PaginatedEventQueryRepository {
+  findPaginated(query: PaginatedEventQuery): Promise<PaginatedEventQueryResult>;
 }
 
 /**

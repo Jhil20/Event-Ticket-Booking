@@ -50,6 +50,39 @@ describe('Group F — App shell and navigation', () => {
     expect(within(nav).queryByRole('link', { name: /^home$/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/signed in as/i)).not.toBeInTheDocument();
     expect(screen.getAllByRole('navigation')).toHaveLength(1);
+    expect(within(nav).getByRole('link', { name: /^events$/i })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('53b. admin header clears Events active pill on edit page while keeping Add event active on /admin/new', async () => {
+    saveStoredToken(createTestJwt({ sub: 'a1', role: 'ADMIN' }));
+    const editView = render(
+      <App initialEntries={['/admin/events/40000000-0000-4000-8000-000000000001/edit']} />,
+    );
+
+    const navOnEdit = await screen.findByRole('navigation', { name: /main navigation/i });
+    expect(within(navOnEdit).getByRole('link', { name: /^events$/i })).not.toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(navOnEdit).getByRole('link', { name: /^add event$/i })).not.toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    editView.unmount();
+
+    render(<App initialEntries={['/admin/new']} />);
+    const navOnNew = await screen.findByRole('navigation', { name: /main navigation/i });
+    expect(within(navOnNew).getByRole('link', { name: /^events$/i })).not.toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(navOnNew).getByRole('link', { name: /^add event$/i })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('54. current page link is marked with aria-current="page"', () => {

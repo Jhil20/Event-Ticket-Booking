@@ -19,6 +19,44 @@ export interface EventListResponse {
   limit: number;
 }
 
+export type EventAvailabilityStatus = 'all' | 'on-sale' | 'sold-out';
+
+export interface EventPaginationMeta {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface EventStatsSummary {
+  totalEvents: number;
+  onSaleCount: number;
+  soldOutCount: number;
+  totalSeatsAvailable: number;
+}
+
+export interface PaginatedEventsResponse {
+  events: PublicEvent[];
+  pagination: EventPaginationMeta;
+  stats: EventStatsSummary;
+}
+
+export interface PaginatedEventsQuery {
+  page?: number;
+  limit?: number;
+  q?: string;
+  name?: string;
+  venue?: string;
+  category?: EventCategory | 'all';
+  status?: EventAvailabilityStatus;
+  from?: string;
+  to?: string;
+  minPriceRupees?: string;
+  maxPriceRupees?: string;
+}
+
 export interface EventSeatsResponse {
   eventId: string;
   seatsAvailable: number;
@@ -58,6 +96,45 @@ export const getUpcomingEvents = (client: ApiClient): Promise<EventListResponse>
 export const getEventSeats = (client: ApiClient, eventId: string): Promise<EventSeatsResponse> =>
   client.request<EventSeatsResponse>(`/events/${encodeURIComponent(eventId)}/seats`);
 
+const appendSharedFilterParams = (
+  params: URLSearchParams,
+  filters: Partial<EventSearchFilters>,
+): void => {
+  const name = filters.name?.trim() ?? '';
+  if (name.length > 0) {
+    params.set('name', name);
+  }
+
+  const venue = filters.venue?.trim() ?? '';
+  if (venue.length > 0) {
+    params.set('venue', venue);
+  }
+
+  if (filters.category && filters.category !== 'all') {
+    params.set('category', filters.category);
+  }
+
+  const fromIso = filters.from ? localDateToIsoStart(filters.from) : undefined;
+  if (fromIso) {
+    params.set('from', fromIso);
+  }
+
+  const toIso = filters.to ? localDateToIsoEnd(filters.to) : undefined;
+  if (toIso) {
+    params.set('to', toIso);
+  }
+
+  const minPrice = filters.minPriceRupees ? rupeesInputToPaise(filters.minPriceRupees) : undefined;
+  if (minPrice !== undefined) {
+    params.set('minPrice', String(minPrice));
+  }
+
+  const maxPrice = filters.maxPriceRupees ? rupeesInputToPaise(filters.maxPriceRupees) : undefined;
+  if (maxPrice !== undefined) {
+    params.set('maxPrice', String(maxPrice));
+  }
+};
+
 /**
  * Builds strict query parameters matching GET /api/events/search and falls back to GET /api/events
  * when no filter is active.
@@ -67,40 +144,7 @@ export const searchEvents = (
   filters: EventSearchFilters,
 ): Promise<EventListResponse> => {
   const params = new URLSearchParams();
-
-  const name = filters.name.trim();
-  if (name.length > 0) {
-    params.set('name', name);
-  }
-
-  const venue = filters.venue.trim();
-  if (venue.length > 0) {
-    params.set('venue', venue);
-  }
-
-  if (filters.category !== 'all') {
-    params.set('category', filters.category);
-  }
-
-  const fromIso = localDateToIsoStart(filters.from);
-  if (fromIso) {
-    params.set('from', fromIso);
-  }
-
-  const toIso = localDateToIsoEnd(filters.to);
-  if (toIso) {
-    params.set('to', toIso);
-  }
-
-  const minPrice = rupeesInputToPaise(filters.minPriceRupees);
-  if (minPrice !== undefined) {
-    params.set('minPrice', String(minPrice));
-  }
-
-  const maxPrice = rupeesInputToPaise(filters.maxPriceRupees);
-  if (maxPrice !== undefined) {
-    params.set('maxPrice', String(maxPrice));
-  }
+  appendSharedFilterParams(params, filters);
 
   const query = params.toString();
   if (query.length === 0) {
@@ -108,4 +152,33 @@ export const searchEvents = (
   }
 
   return client.request<EventListResponse>(`/events/search?${query}`);
+};
+
+/**
+ * Fetches one backend-paginated page of upcoming events and summary stats from GET /api/events/paginated.
+ */
+export const getPaginatedEvents = (
+  client: ApiClient,
+  filters: PaginatedEventsQuery,
+): Promise<PaginatedEventsResponse> => {
+  const params = new URLSearchParams();
+  if (filters.page !== undefined) {
+    params.set('page', String(filters.page));
+  }
+  if (filters.limit !== undefined) {
+    params.set('limit', String(filters.limit));
+  }
+  const unifiedQuery = filters.q?.trim() ?? '';
+  if (unifiedQuery.length > 0) {
+    params.set('q', unifiedQuery);
+  }
+  if (filters.status && filters.status !== 'all') {
+    params.set('status', filters.status);
+  }
+  appendSharedFilterParams(params, filters);
+
+  const query = params.toString();
+  return client.request<PaginatedEventsResponse>(
+    query.length > 0 ? `/events/paginated?${query}` : '/events/paginated',
+  );
 };

@@ -1,5 +1,5 @@
 import { useMemo, type JSX } from 'react';
-import { buildSeatLayout } from '../utils/seatLayout';
+import { buildExplicitSeatGrid, buildSeatLayout } from '../utils/seatLayout';
 
 export interface SeatMapProps {
   seatsAvailable: number;
@@ -8,9 +8,17 @@ export interface SeatMapProps {
   selectedSeats: readonly string[];
   onToggleSeat: (seatLabel: string) => void;
   disabled?: boolean;
+  legendMode?: 'customer' | 'admin';
+  gridRows?: number;
+  gridCols?: number;
 }
 
-const seatAriaSuffix = (state: 'free' | 'taken' | 'mine', isSelected: boolean): string => {
+const seatAriaSuffix = (
+  state: 'free' | 'taken' | 'mine',
+  isSelected: boolean,
+  isAdmin: boolean,
+): string => {
+  if (isAdmin && state !== 'free') return ', booked';
   if (state === 'mine') return ', already booked by you';
   if (state === 'taken') return ', taken';
   if (isSelected) return ', selected';
@@ -28,20 +36,29 @@ export const SeatMap = ({
   selectedSeats,
   onToggleSeat,
   disabled = false,
+  legendMode = 'customer',
+  gridRows,
+  gridCols,
 }: SeatMapProps): JSX.Element => {
+  const isAdmin = legendMode === 'admin';
   const capacity = seatsAvailable + takenSeats.length + mySeats.length;
-  const layout = useMemo(
-    () => buildSeatLayout(capacity, takenSeats, mySeats),
-    [capacity, takenSeats, mySeats],
-  );
+  const layout = useMemo(() => {
+    if (gridRows !== undefined && gridCols !== undefined) {
+      return buildExplicitSeatGrid(gridRows, gridCols, takenSeats, mySeats);
+    }
+    return buildSeatLayout(capacity, takenSeats, mySeats);
+  }, [capacity, gridCols, gridRows, mySeats, takenSeats]);
 
   const selectedSet = useMemo(() => new Set(selectedSeats), [selectedSeats]);
-  const gapPx = layout.cols >= 12 ? 3 : layout.cols >= 10 ? 4 : 5;
+  const gapPx = layout.cols >= 20 ? 2 : layout.cols >= 12 ? 3 : layout.cols >= 10 ? 4 : 5;
+  const hasExplicitGrid = gridRows !== undefined && gridCols !== undefined;
 
   return (
     <div>
       <p className="encore-vt">
-        {layout.tierLabel}: {layout.rows.length} rows of {layout.cols} seats preview
+        {hasExplicitGrid
+          ? `${layout.tierLabel}: ${layout.rows.length} rows of ${layout.cols} seats, ${layout.rows.length * layout.cols} seats in total`
+          : `${layout.tierLabel}: ${layout.rows.length} rows of ${layout.cols} seats preview`}
       </p>
       <div className="encore-sw">
         <div
@@ -62,7 +79,7 @@ export const SeatMap = ({
                   'encore-s',
                   'encore-focus',
                   seat.aisleAfter ? 'is-aisle' : '',
-                  seat.state === 'mine' ? 'is-mine' : '',
+                  isAdmin && isOccupied ? 'is-booked' : seat.state === 'mine' ? 'is-mine' : '',
                 ]
                   .filter((part) => part.length > 0)
                   .join(' ');
@@ -73,7 +90,7 @@ export const SeatMap = ({
                     type="button"
                     className={className}
                     aria-pressed={isSelected}
-                    aria-label={`Seat ${seat.label}${seatAriaSuffix(seat.state, isSelected)}`}
+                    aria-label={`Seat ${seat.label}${seatAriaSuffix(seat.state, isSelected, isAdmin)}`}
                     disabled={isOccupied || disabled}
                     onClick={() => onToggleSeat(seat.label)}
                   />
@@ -84,33 +101,46 @@ export const SeatMap = ({
         </div>
       </div>
 
-      <div className="encore-lg">
-        <span>
-          <i aria-hidden="true" />
-          Free
-        </span>
-        <span>
-          <i
-            style={{ background: 'var(--c, var(--acc))', borderColor: 'var(--c, var(--acc))' }}
-            aria-hidden="true"
-          />
-          Yours now
-        </span>
-        <span>
-          <i
-            style={{
-              background: 'color-mix(in srgb, var(--mut) 35%, transparent)',
-              borderColor: 'transparent',
-            }}
-            aria-hidden="true"
-          />
-          Taken
-        </span>
-        <span>
-          <i style={{ background: 'var(--ok)', borderColor: 'var(--ok)' }} aria-hidden="true" />
-          Already booked by you
-        </span>
-      </div>
+      {isAdmin ? (
+        <div className="encore-lg">
+          <span>
+            <i aria-hidden="true" />
+            Free
+          </span>
+          <span>
+            <i style={{ background: 'var(--ok)', borderColor: 'var(--ok)' }} aria-hidden="true" />
+            Booked
+          </span>
+        </div>
+      ) : (
+        <div className="encore-lg">
+          <span>
+            <i aria-hidden="true" />
+            Free
+          </span>
+          <span>
+            <i
+              style={{ background: 'var(--c, var(--acc))', borderColor: 'var(--c, var(--acc))' }}
+              aria-hidden="true"
+            />
+            Yours now
+          </span>
+          <span>
+            <i
+              style={{
+                background: 'color-mix(in srgb, var(--mut) 35%, transparent)',
+                borderColor: 'transparent',
+              }}
+              aria-hidden="true"
+            />
+            Taken
+          </span>
+          <span>
+            <i style={{ background: 'var(--ok)', borderColor: 'var(--ok)' }} aria-hidden="true" />
+            Already booked by you
+          </span>
+        </div>
+      )}
     </div>
   );
 };

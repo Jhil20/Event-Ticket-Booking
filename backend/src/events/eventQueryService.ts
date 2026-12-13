@@ -1,19 +1,40 @@
 import { ValidationError } from '../errors/AppError';
-import type { EventQueryRepository, EventQueryResult } from '../repositories/eventRepository';
+import type {
+  EventQueryRepository,
+  EventQueryResult,
+  PaginatedEventQueryRepository,
+  PaginatedEventQueryResult,
+} from '../repositories/eventRepository';
 import type { Clock } from '../utils/clock';
 import {
   buildEventQuery,
+  buildPaginatedEventQuery,
+  MAX_PAGINATION_LIMIT,
+  MAX_PAGINATION_PAGE,
+  normalizeAvailabilityStatus,
   normalizeEventCategory,
   type EventSearchInput,
+  type PaginatedEventSearchInput,
 } from './eventQueryBuilder';
+import { MAX_UNIFIED_SEARCH_LENGTH } from './eventQuerySchemas';
 import { MAX_EVENT_NAME_LENGTH, MAX_EVENT_VENUE_LENGTH, MAX_PRICE_IN_PAISE } from './eventSchemas';
 
 export interface EventQueryServiceDependencies {
   eventRepository: EventQueryRepository;
+  paginatedRepository?: PaginatedEventQueryRepository;
   clock: Clock;
 }
 
-const validateTextFilter = (field: 'name' | 'venue', value: string, maxLength: number): void => {
+const isPaginatedRepository = (
+  repo: EventQueryRepository,
+): repo is EventQueryRepository & PaginatedEventQueryRepository =>
+  'findPaginated' in repo && typeof repo.findPaginated === 'function';
+
+const validateTextFilter = (
+  field: 'name' | 'venue' | 'q',
+  value: string,
+  maxLength: number,
+): void => {
   const trimmed = value.trim();
   if (trimmed.length < 1) {
     throw new ValidationError(`${field}: ${field} must not be empty`);
@@ -75,15 +96,55 @@ const validateSearchFilters = (filters: EventSearchInput): void => {
   }
 };
 
+const validatePaginatedFilters = (filters: PaginatedEventSearchInput): void => {
+  validateSearchFilters(filters);
+
+  if (filters.page !== undefined) {
+    if (
+      !Number.isSafeInteger(filters.page) ||
+      filters.page < 1 ||
+      filters.page > MAX_PAGINATION_PAGE
+    ) {
+      throw new ValidationError(
+        `page: page must be a whole number between 1 and ${MAX_PAGINATION_PAGE}`,
+      );
+    }
+  }
+
+  if (filters.limit !== undefined) {
+    if (
+      !Number.isSafeInteger(filters.limit) ||
+      filters.limit < 1 ||
+      filters.limit > MAX_PAGINATION_LIMIT
+    ) {
+      throw new ValidationError(
+        `limit: limit must be a whole number between 1 and ${MAX_PAGINATION_LIMIT}`,
+      );
+    }
+  }
+
+  if (filters.q !== undefined) {
+    validateTextFilter('q', filters.q, MAX_UNIFIED_SEARCH_LENGTH);
+  }
+
+  if (filters.status !== undefined) {
+    normalizeAvailabilityStatus(filters.status);
+  }
+};
+
 /**
  * Upcoming event query service depending strictly on EventQueryRepository and Clock.
  */
 export class EventQueryService {
   private readonly eventRepository: EventQueryRepository;
+  private readonly paginatedRepository?: PaginatedEventQueryRepository;
   private readonly clock: Clock;
 
   constructor(deps: EventQueryServiceDependencies) {
     this.eventRepository = deps.eventRepository;
+    this.paginatedRepository =
+      deps.paginatedRepository ??
+      (isPaginatedRepository(deps.eventRepository) ? deps.eventRepository : undefined);
     this.clock = deps.clock;
   }
 
@@ -94,5 +155,19 @@ export class EventQueryService {
     validateSearchFilters(filters);
     const query = buildEventQuery(filters, this.clock);
     return this.eventRepository.find(query);
+  }
+
+  /**
+   * Validates paginated search filters, builds a PaginatedEventQuery, and fetches one backend page.
+   */
+  async findUpcomingPaginated(
+    filters: PaginatedEventSearchInput = {},
+  ): Promise<PaginatedEventQueryResult> {
+    validatePaginatedFilters(filters);
+    const query = buildPaginatedEventQuery(filters, this.clock);
+    if (!this.paginatedRepository) {
+      throw new Error('Paginated event query repository is not configured');
+    }
+    return this.paginatedRepository.findPaginated(query);
   }
 }

@@ -71,6 +71,15 @@ describe('AdminEventDetailPage', () => {
     expect(screen.getByText(/NEON-01/)).toBeInTheDocument();
     expect(screen.getByRole('group', { name: /seat map/i })).toBeInTheDocument();
 
+    // Uses scoped .encore-admin-hero instead of landing-page .encore-hero
+    expect(container.querySelector('.encore-admin-hero')).toBeInTheDocument();
+    expect(container.querySelector('.encore-hero')).not.toBeInTheDocument();
+
+    // Admin seat map shows Free / Booked legend (not customer "Yours now" / "Already booked by you")
+    expect(screen.getByText(/^free$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^booked$/i)).toBeInTheDocument();
+    expect(screen.queryByText(/already booked by you/i)).not.toBeInTheDocument();
+
     const addInput = screen.getByLabelText(/seats to add/i);
     await user.clear(addInput);
     await user.type(addInput, '15');

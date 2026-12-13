@@ -5,7 +5,11 @@ import type { BookingsController } from '../controllers/bookingsController';
 import type { EventQueryController } from '../controllers/eventQueryController';
 import type { EventsController } from '../controllers/eventsController';
 import { bookTicketsSchema } from '../bookings/bookingSchemas';
-import { eventSearchQuerySchema, listEventsQuerySchema } from '../events/eventQuerySchemas';
+import {
+  eventSearchQuerySchema,
+  listEventsQuerySchema,
+  paginatedEventsQuerySchema,
+} from '../events/eventQuerySchemas';
 import {
   addSeatsSchema,
   createEventSchema,
@@ -46,6 +50,12 @@ export const createEventsRouter = (
       requireAuth,
       validateQuery(eventSearchQuerySchema),
       controllers.eventQueryController.search,
+    );
+    router.get(
+      '/paginated',
+      requireAuth,
+      validateQuery(paginatedEventsQuerySchema),
+      controllers.eventQueryController.listPaginated,
     );
   }
 

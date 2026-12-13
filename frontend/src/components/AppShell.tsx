@@ -36,7 +36,8 @@ export const AppShell = (): JSX.Element => {
   const isAdmin = status === 'authenticated' && user?.role === 'ADMIN';
   const isCustomer = status === 'authenticated' && user?.role !== 'ADMIN';
   const isAdminEventsActive =
-    location.pathname === '/admin' || location.pathname.startsWith('/admin/events');
+    location.pathname === '/admin' ||
+    (location.pathname.startsWith('/admin/events/') && !location.pathname.endsWith('/edit'));
 
   useEffect(() => {
     if (!isMobileMenuOpen) {
@@ -69,16 +70,15 @@ export const AppShell = (): JSX.Element => {
   const renderLinks = (closeOnSelect: boolean): JSX.Element => (
     <>
       {isAdmin && (
-        <>
-          <NavLink
+        <div className="flex items-center gap-[6px]">
+          <Link
             to="/admin"
-            end
             aria-current={isAdminEventsActive ? 'page' : undefined}
-            className={() => adminPillClass(isAdminEventsActive)}
+            className={adminPillClass(isAdminEventsActive)}
             onClick={() => closeOnSelect && setOpenedOnPath(null)}
           >
             Events
-          </NavLink>
+          </Link>
           <NavLink
             to="/admin/new"
             className={({ isActive }) => adminPillClass(isActive)}
@@ -86,7 +86,7 @@ export const AppShell = (): JSX.Element => {
           >
             Add event
           </NavLink>
-        </>
+        </div>
       )}
 
       {isCustomer && (

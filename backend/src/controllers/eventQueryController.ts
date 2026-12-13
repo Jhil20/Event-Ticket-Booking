@@ -1,6 +1,9 @@
 import type { Request, Response } from 'express';
 import { MAX_EVENT_QUERY_LIMIT } from '../events/eventQueryBuilder';
-import { extractValidatedSearchInput } from '../events/eventQuerySchemas';
+import {
+  extractValidatedPaginatedInput,
+  extractValidatedSearchInput,
+} from '../events/eventQuerySchemas';
 import type { EventQueryService } from '../events/eventQueryService';
 import type {
   EventCategory,
@@ -62,5 +65,18 @@ export class EventQueryController {
     const filters = extractValidatedSearchInput(res.locals.validatedQuery);
     const result = await this.eventQueryService.findUpcoming(filters);
     sendQueryResult(res, result);
+  };
+
+  /**
+   * Handles GET /api/events/paginated.
+   */
+  listPaginated = async (_req: Request, res: Response): Promise<void> => {
+    const filters = extractValidatedPaginatedInput(res.locals.validatedQuery);
+    const result = await this.eventQueryService.findUpcomingPaginated(filters);
+    res.status(200).json({
+      events: result.events.map(serializePublicEvent),
+      pagination: result.pagination,
+      stats: result.stats,
+    });
   };
 }

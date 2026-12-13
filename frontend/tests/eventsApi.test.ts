@@ -1,9 +1,11 @@
 import {
   getEventSeats,
+  getPaginatedEvents,
   getUpcomingEvents,
   searchEvents,
   type EventListResponse,
   type EventSeatsResponse,
+  type PaginatedEventsResponse,
 } from '../src/api/eventsApi';
 import type { ApiClient } from '../src/api/apiClient';
 import {
@@ -103,6 +105,45 @@ describe('eventsApi & formatters', () => {
     });
 
     expect(calls).toEqual(['/events']);
+  });
+
+  it('M13: builds GET /events/paginated query params for backend pagination and admin/user filters', async () => {
+    const paginatedResponse: PaginatedEventsResponse = {
+      events: sampleResponse.events,
+      pagination: {
+        page: 2,
+        limit: 12,
+        totalItems: 14,
+        totalPages: 2,
+        hasNextPage: false,
+        hasPreviousPage: true,
+      },
+      stats: {
+        totalEvents: 14,
+        onSaleCount: 12,
+        soldOutCount: 2,
+        totalSeatsAvailable: 420,
+      },
+    };
+    const { client, calls } = createStubClient(paginatedResponse);
+
+    const result = await getPaginatedEvents(client, {
+      page: 2,
+      limit: 12,
+      q: '  ENC-001 ',
+      category: 'concert',
+      status: 'on-sale',
+    });
+
+    expect(result).toEqual(paginatedResponse);
+    expect(calls).toHaveLength(1);
+    const url = new URL(`http://localhost${calls[0] ?? ''}`);
+    expect(url.pathname).toBe('/events/paginated');
+    expect(url.searchParams.get('page')).toBe('2');
+    expect(url.searchParams.get('limit')).toBe('12');
+    expect(url.searchParams.get('q')).toBe('ENC-001');
+    expect(url.searchParams.get('category')).toBe('concert');
+    expect(url.searchParams.get('status')).toBe('on-sale');
   });
 
   it('formats paise into INR currency strings', () => {

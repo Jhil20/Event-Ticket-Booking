@@ -212,6 +212,29 @@ export const handlers = [
     HttpResponse.json({ events: [], truncated: false, limit: 500 }, { status: 200 }),
   ),
 
+  http.get('/api/events/paginated', () =>
+    HttpResponse.json(
+      {
+        events: [],
+        pagination: {
+          page: 1,
+          limit: 6,
+          totalItems: 0,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+        stats: {
+          totalEvents: 0,
+          onSaleCount: 0,
+          soldOutCount: 0,
+          totalSeatsAvailable: 0,
+        },
+      },
+      { status: 200 },
+    ),
+  ),
+
   http.get('/api/bookings/me', () =>
     HttpResponse.json({ bookings: [], truncated: false, limit: 500 }, { status: 200 }),
   ),

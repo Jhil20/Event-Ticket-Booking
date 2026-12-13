@@ -160,7 +160,7 @@ export const AdminEventDetailPage = (): JSX.Element => {
     return (
       <div className="encore-admin-main">
         <p className="mb-4">
-          <Link to="/admin" className="encore-focus text-[#ffb547] hover:underline">
+          <Link to="/admin" className="encore-focus hover:underline">
             ← All events
           </Link>
         </p>
@@ -179,13 +179,13 @@ export const AdminEventDetailPage = (): JSX.Element => {
 
   return (
     <div className="encore-admin-main">
-      <p className="mb-3">
-        <Link to="/admin" className="encore-focus text-[#ffb547] hover:underline">
+      <p>
+        <Link to="/admin" className="encore-focus hover:underline">
           ← All events
         </Link>
       </p>
 
-      <div className="encore-hero">
+      <div className="encore-admin-hero">
         <EventArtwork category={event.category} seed={event.code || event.id} />
       </div>
 
@@ -263,7 +263,23 @@ export const AdminEventDetailPage = (): JSX.Element => {
         </div>
       </div>
 
-      <div className="encore-pan mb-6">
+      <div className="encore-pan" style={{ ['--c' as string]: meta.accent }}>
+        <h2 className="encore-admin-h2">Seat map</h2>
+        <div className="encore-stg">
+          <StageDiagram category={event.category} />
+        </div>
+        <SeatMap
+          seatsAvailable={freeSeats}
+          takenSeats={takenSeats}
+          mySeats={mySeats}
+          selectedSeats={[]}
+          onToggleSeat={() => {}}
+          disabled
+          legendMode="admin"
+        />
+      </div>
+
+      <div className="encore-pan encore-admin-sec">
         <h2 className="encore-admin-h2">Add seats</h2>
         <p className="encore-admin-sub" style={{ marginTop: 0, marginBottom: '14px' }}>
           Atomically increase seat capacity for this upcoming event (1 to 10,000 seats per request).
@@ -296,21 +312,6 @@ export const AdminEventDetailPage = (): JSX.Element => {
             {addSeatsError}
           </div>
         )}
-      </div>
-
-      <div className="encore-pan" style={{ ['--c' as string]: meta.accent }}>
-        <h2 className="encore-admin-h2">Seat map</h2>
-        <div className="encore-stg">
-          <StageDiagram category={event.category} />
-        </div>
-        <SeatMap
-          seatsAvailable={freeSeats}
-          takenSeats={takenSeats}
-          mySeats={mySeats}
-          selectedSeats={[]}
-          onToggleSeat={() => {}}
-          disabled
-        />
       </div>
 
       <div className="encore-admin-sec">

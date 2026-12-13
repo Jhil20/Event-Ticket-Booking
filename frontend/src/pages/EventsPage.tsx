@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { ApiClient } from '../api/apiClient';
 import { ApiError } from '../api/errors';
 import {
   EMPTY_EVENT_FILTERS,
-  searchEvents,
+  getPaginatedEvents,
+  type EventPaginationMeta,
   type EventSearchFilters,
   type PublicEvent,
 } from '../api/eventsApi';
 import { Alert } from '../components/Alert';
 import { EventArtwork } from '../components/EventArtwork';
+import { PageSizeSelector, PaginationBar } from '../components/PaginationBar';
 import { useAuth } from '../hooks/useAuth';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { EVENT_CATEGORIES, getCategoryMeta, type EventCategory } from '../utils/categoryTheme';
@@ -20,8 +22,12 @@ import {
   rupeesInputToPaise,
   toLocalDateInput,
 } from '../utils/formatters';
+import {
+  DEFAULT_PAGE_SIZE,
+  parsePageLimitParam,
+  parsePositivePageParam,
+} from '../utils/pagination';
 
-const PAGE_SIZE = 6;
 const SEARCH_DEBOUNCE_MS = 200;
 
 type SearchFieldMode = 'name' | 'venue';
@@ -39,12 +45,16 @@ const buildPriceSummary = (minRupees: string, maxRupees: string): string => {
 };
 
 /**
- * Customer upcoming events discovery & search view matching the Encore reference design
- * and powered by GET /api/events and GET /api/events/search.
+ * Customer upcoming events discovery & search view powered by backend pagination
+ * (GET /api/events/paginated) with URL page/limit persistence and smart pagination bar.
  */
 export const EventsPage = (): JSX.Element => {
   useDocumentTitle('Encore: events');
   const { apiFetch } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const page = parsePositivePageParam(searchParams.get('page'));
+  const limit = parsePageLimitParam(searchParams.get('limit'));
 
   const apiClient = useMemo<ApiClient>(
     () => ({
@@ -58,15 +68,22 @@ export const EventsPage = (): JSX.Element => {
   const [filters, setFilters] = useState<EventSearchFilters>(EMPTY_EVENT_FILTERS);
   const [searchMode, setSearchMode] = useState<SearchFieldMode>('name');
   const [events, setEvents] = useState<PublicEvent[]>([]);
-  const [truncated, setTruncated] = useState(false);
-  const [limit, setLimit] = useState(500);
-  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<EventPaginationMeta>({
+    page: 1,
+    limit: DEFAULT_PAGE_SIZE,
+    totalItems: 0,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const dateDetailsRef = useRef<HTMLDetailsElement | null>(null);
   const priceDetailsRef = useRef<HTMLDetailsElement | null>(null);
   const filterBarRef = useRef<HTMLDivElement | null>(null);
+  const prevFiltersRef = useRef<EventSearchFilters>(filters);
 
   const validationError = useMemo<string | null>(() => {
     if (filters.from && filters.to && filters.from > filters.to) {
@@ -85,6 +102,33 @@ export const EventsPage = (): JSX.Element => {
     }
     return null;
   }, [filters]);
+
+  const updateUrlPagination = (nextPage: number, nextLimit: number): void => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextPage <= 1) {
+          next.delete('page');
+        } else {
+          next.set('page', String(nextPage));
+        }
+        if (nextLimit === DEFAULT_PAGE_SIZE) {
+          next.delete('limit');
+        } else {
+          next.set('limit', String(nextLimit));
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const applyFilterChange = (updater: (prev: EventSearchFilters) => EventSearchFilters): void => {
+    setFilters(updater);
+    if (page !== 1) {
+      updateUrlPagination(1, limit);
+    }
+  };
 
   useEffect(() => {
     const onDocumentClick = (event: MouseEvent): void => {
@@ -107,18 +151,35 @@ export const EventsPage = (): JSX.Element => {
       return;
     }
 
+    const filtersChanged = prevFiltersRef.current !== filters;
+    prevFiltersRef.current = filters;
+    const delayMs = filtersChanged ? SEARCH_DEBOUNCE_MS : 0;
+
     let cancelled = false;
-    const timer = window.setTimeout(() => {
+    const executeFetch = (): void => {
       setIsLoading(true);
       setErrorMessage(null);
 
-      searchEvents(apiClient, filters)
+      getPaginatedEvents(apiClient, {
+        page,
+        limit,
+        name: filters.name,
+        venue: filters.venue,
+        category: filters.category,
+        from: filters.from,
+        to: filters.to,
+        minPriceRupees: filters.minPriceRupees,
+        maxPriceRupees: filters.maxPriceRupees,
+      })
         .then((res) => {
           if (cancelled) return;
+          if (page > res.pagination.totalPages) {
+            updateUrlPagination(res.pagination.totalPages, limit);
+            return;
+          }
           setEvents(res.events);
-          setTruncated(res.truncated);
-          setLimit(res.limit);
-          setPage(1);
+          setPagination(res.pagination);
+          setHasLoadedOnce(true);
         })
         .catch((err: unknown) => {
           if (cancelled) return;
@@ -130,33 +191,39 @@ export const EventsPage = (): JSX.Element => {
               ? err.message
               : 'Could not load upcoming events. Please try again.',
           );
+          setHasLoadedOnce(true);
         })
         .finally(() => {
           if (!cancelled) {
             setIsLoading(false);
           }
         });
-    }, SEARCH_DEBOUNCE_MS);
+    };
 
+    if (delayMs === 0) {
+      executeFetch();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const timer = window.setTimeout(executeFetch, delayMs);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [apiClient, filters, validationError]);
-
-  const totalPages = Math.max(1, Math.ceil(events.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageEvents = events.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiClient, filters, limit, page, validationError]);
 
   const applyDatePreset = (days: number): void => {
     if (days <= 0) {
-      setFilters((prev) => ({ ...prev, from: '', to: '' }));
+      applyFilterChange((prev) => ({ ...prev, from: '', to: '' }));
       return;
     }
     const start = new Date();
     const end = new Date();
     end.setDate(end.getDate() + days);
-    setFilters((prev) => ({
+    applyFilterChange((prev) => ({
       ...prev,
       from: toLocalDateInput(start),
       to: toLocalDateInput(end),
@@ -164,30 +231,43 @@ export const EventsPage = (): JSX.Element => {
   };
 
   const applyPricePreset = (min: string, max: string): void => {
-    setFilters((prev) => ({ ...prev, minPriceRupees: min, maxPriceRupees: max }));
+    applyFilterChange((prev) => ({ ...prev, minPriceRupees: min, maxPriceRupees: max }));
   };
 
   const handleCategoryClick = (category: EventCategory | 'all'): void => {
-    setFilters((prev) => ({ ...prev, category }));
+    applyFilterChange((prev) => ({ ...prev, category }));
   };
 
   const handleClearAll = (): void => {
-    setFilters(EMPTY_EVENT_FILTERS);
+    applyFilterChange(() => EMPTY_EVENT_FILTERS);
     setSearchMode('name');
   };
 
   const handlePageChange = (nextPage: number): void => {
-    if (nextPage < 1 || nextPage > totalPages) return;
-    setPage(nextPage);
+    if (nextPage < 1 || nextPage > pagination.totalPages || nextPage === page) return;
+    updateUrlPagination(nextPage, limit);
     if (typeof filterBarRef.current?.scrollIntoView === 'function') {
       filterBarRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  };
+
+  const handleLimitChange = (nextLimit: number): void => {
+    updateUrlPagination(1, nextLimit);
   };
 
   const activeSearchValue = searchMode === 'name' ? filters.name : filters.venue;
   const activeSearchLabel = searchMode === 'name' ? 'Search by event name' : 'Search by venue';
   const activeSearchPlaceholder =
     searchMode === 'name' ? 'Search events by name' : 'Search events by venue';
+
+  const countLabel =
+    isLoading && !hasLoadedOnce
+      ? 'Loading events…'
+      : pagination.totalItems === 0
+        ? '0 events'
+        : pagination.totalPages > 1
+          ? `${pagination.totalItems} ${pagination.totalItems === 1 ? 'event' : 'events'} · Page ${pagination.page} of ${pagination.totalPages}`
+          : `${pagination.totalItems} ${pagination.totalItems === 1 ? 'event' : 'events'}`;
 
   return (
     <div className="encore-page">
@@ -217,7 +297,7 @@ export const EventsPage = (): JSX.Element => {
             value={activeSearchValue}
             onChange={(event) => {
               const value = event.target.value;
-              setFilters((prev) =>
+              applyFilterChange((prev) =>
                 searchMode === 'name' ? { ...prev, name: value } : { ...prev, venue: value },
               );
             }}
@@ -278,7 +358,9 @@ export const EventsPage = (): JSX.Element => {
                     <input
                       type="date"
                       value={filters.from}
-                      onChange={(e) => setFilters((prev) => ({ ...prev, from: e.target.value }))}
+                      onChange={(e) =>
+                        applyFilterChange((prev) => ({ ...prev, from: e.target.value }))
+                      }
                     />
                   </label>
                   <label>
@@ -286,7 +368,9 @@ export const EventsPage = (): JSX.Element => {
                     <input
                       type="date"
                       value={filters.to}
-                      onChange={(e) => setFilters((prev) => ({ ...prev, to: e.target.value }))}
+                      onChange={(e) =>
+                        applyFilterChange((prev) => ({ ...prev, to: e.target.value }))
+                      }
                     />
                   </label>
                 </div>
@@ -316,7 +400,7 @@ export const EventsPage = (): JSX.Element => {
                       placeholder="0"
                       value={filters.minPriceRupees}
                       onChange={(e) =>
-                        setFilters((prev) => ({ ...prev, minPriceRupees: e.target.value }))
+                        applyFilterChange((prev) => ({ ...prev, minPriceRupees: e.target.value }))
                       }
                     />
                   </label>
@@ -328,7 +412,7 @@ export const EventsPage = (): JSX.Element => {
                       placeholder="Any"
                       value={filters.maxPriceRupees}
                       onChange={(e) =>
-                        setFilters((prev) => ({ ...prev, maxPriceRupees: e.target.value }))
+                        applyFilterChange((prev) => ({ ...prev, maxPriceRupees: e.target.value }))
                       }
                     />
                   </label>
@@ -365,20 +449,9 @@ export const EventsPage = (): JSX.Element => {
         </div>
       )}
 
-      {truncated && (
-        <div className="mb-4">
-          <Alert tone="info">
-            Showing the first {limit} events. Narrow your filters to find a specific show.
-          </Alert>
-        </div>
-      )}
-
       <div className="encore-cnt">
-        <span>
-          {isLoading
-            ? 'Loading events…'
-            : `${events.length} ${events.length === 1 ? 'event' : 'events'}`}
-        </span>
+        <span>{countLabel}</span>
+        <PageSizeSelector limit={limit} onLimitChange={handleLimitChange} />
       </div>
 
       {!isLoading && events.length === 0 && !errorMessage ? (
@@ -386,8 +459,11 @@ export const EventsPage = (): JSX.Element => {
           No events match these filters. Try widening the dates or price range.
         </p>
       ) : (
-        <div className="encore-ev">
-          {pageEvents.map((event) => {
+        <div
+          className={`encore-ev${isLoading && hasLoadedOnce ? ' is-loading' : ''}`}
+          aria-busy={isLoading}
+        >
+          {events.map((event) => {
             const meta = getCategoryMeta(event.category);
             const cardStyle = { '--c': meta.accent } as CSSProperties;
             const soldOut = event.seatsAvailable <= 0;
@@ -406,7 +482,7 @@ export const EventsPage = (): JSX.Element => {
                   <span className="encore-pr">{formatInrFromPaise(event.priceInPaise)}</span>
                 </div>
                 <div className="encore-card-b">
-                  <h3>{event.name}</h3>
+                  <h2>{event.name}</h2>
                   <div className="encore-mt">
                     {event.venue}
                     <br />
@@ -427,44 +503,13 @@ export const EventsPage = (): JSX.Element => {
         </div>
       )}
 
-      {events.length > PAGE_SIZE && (
-        <nav className="encore-pg" aria-label="Event pages">
-          <button
-            type="button"
-            disabled={currentPage <= 1}
-            aria-label="Previous page"
-            onClick={() => handlePageChange(currentPage - 1)}
-          >
-            ‹ Prev
-          </button>
-          {Array.from({ length: totalPages }, (_, idx) => {
-            const num = idx + 1;
-            return (
-              <button
-                key={num}
-                type="button"
-                aria-label={`Page ${num}`}
-                aria-current={num === currentPage ? 'page' : undefined}
-                onClick={() => handlePageChange(num)}
-              >
-                {num}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            disabled={currentPage >= totalPages}
-            aria-label="Next page"
-            onClick={() => handlePageChange(currentPage + 1)}
-          >
-            Next ›
-          </button>
-          <span>
-            Showing {(currentPage - 1) * PAGE_SIZE + 1} to{' '}
-            {Math.min(events.length, currentPage * PAGE_SIZE)} of {events.length} events
-          </span>
-        </nav>
-      )}
+      <PaginationBar
+        page={pagination.page}
+        limit={pagination.limit}
+        totalItems={pagination.totalItems}
+        totalPages={pagination.totalPages}
+        onPageChange={handlePageChange}
+      />
     </div>
   );
 };

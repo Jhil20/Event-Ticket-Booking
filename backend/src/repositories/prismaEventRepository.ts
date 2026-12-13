@@ -6,7 +6,7 @@ import {
   EventNotFoundError,
   SeatLimitExceededError,
 } from '../errors/domainErrors';
-import type { EventQuery } from '../events/eventQueryBuilder';
+import type { EventQuery, PaginatedEventQuery } from '../events/eventQueryBuilder';
 import type {
   CreateEventRepositoryInput,
   EventListItem,
@@ -14,6 +14,8 @@ import type {
   EventRecord,
   EventRepository,
   EventSeatMutationRepository,
+  PaginatedEventQueryRepository,
+  PaginatedEventQueryResult,
   UpdateEventRepositoryInput,
 } from './eventRepository';
 import {
@@ -73,10 +75,67 @@ const toOrderByClause = (orderBy: EventQuery['orderBy']): Prisma.EventOrderByWit
     entry.field === 'startsAt' ? { startsAt: entry.direction } : { id: entry.direction },
   );
 
+const PUBLIC_EVENT_SELECT = {
+  id: true,
+  code: true,
+  name: true,
+  venue: true,
+  category: true,
+  startsAt: true,
+  priceInPaise: true,
+  seatsAvailable: true,
+} as const;
+
+const toPublicEventItem = (row: EventListItem): EventListItem => ({
+  id: row.id,
+  code: row.code,
+  name: row.name,
+  venue: row.venue,
+  category: row.category,
+  startsAt: row.startsAt,
+  priceInPaise: row.priceInPaise,
+  seatsAvailable: row.seatsAvailable,
+});
+
+const buildUpcomingConditions = (query: EventQuery): Prisma.EventWhereInput[] => [
+  { startsAt: { gt: query.startsAfter } },
+  ...(query.startsFrom !== undefined ? [{ startsAt: { gte: query.startsFrom } }] : []),
+  ...(query.startsTo !== undefined ? [{ startsAt: { lte: query.startsTo } }] : []),
+  ...(query.nameContains !== undefined
+    ? [
+        {
+          name: {
+            contains: escapeLikeLiteral(query.nameContains),
+            mode: 'insensitive' as const,
+          },
+        },
+      ]
+    : []),
+  ...(query.venueContains !== undefined
+    ? [
+        {
+          venue: {
+            contains: escapeLikeLiteral(query.venueContains),
+            mode: 'insensitive' as const,
+          },
+        },
+      ]
+    : []),
+  ...(query.category !== undefined ? [{ category: query.category }] : []),
+  ...(query.minPriceInPaise !== undefined
+    ? [{ priceInPaise: { gte: query.minPriceInPaise } }]
+    : []),
+  ...(query.maxPriceInPaise !== undefined
+    ? [{ priceInPaise: { lte: query.maxPriceInPaise } }]
+    : []),
+];
+
 /**
  * PostgreSQL-backed EventRepository implemented via PrismaClient.
  */
-export class PrismaEventRepository implements EventRepository, EventSeatMutationRepository {
+export class PrismaEventRepository
+  implements EventRepository, EventSeatMutationRepository, PaginatedEventQueryRepository
+{
   constructor(private readonly prisma: PrismaClient) {}
 
   async create(input: CreateEventRepositoryInput): Promise<EventRecord> {
@@ -109,68 +168,99 @@ export class PrismaEventRepository implements EventRepository, EventSeatMutation
   }
 
   async find(query: EventQuery): Promise<EventQueryResult> {
-    const conditions: Prisma.EventWhereInput[] = [
-      { startsAt: { gt: query.startsAfter } },
-      ...(query.startsFrom !== undefined ? [{ startsAt: { gte: query.startsFrom } }] : []),
-      ...(query.startsTo !== undefined ? [{ startsAt: { lte: query.startsTo } }] : []),
-      ...(query.nameContains !== undefined
-        ? [
-            {
-              name: {
-                contains: escapeLikeLiteral(query.nameContains),
-                mode: 'insensitive' as const,
-              },
-            },
-          ]
-        : []),
-      ...(query.venueContains !== undefined
-        ? [
-            {
-              venue: {
-                contains: escapeLikeLiteral(query.venueContains),
-                mode: 'insensitive' as const,
-              },
-            },
-          ]
-        : []),
-      ...(query.category !== undefined ? [{ category: query.category }] : []),
-      ...(query.minPriceInPaise !== undefined
-        ? [{ priceInPaise: { gte: query.minPriceInPaise } }]
-        : []),
-      ...(query.maxPriceInPaise !== undefined
-        ? [{ priceInPaise: { lte: query.maxPriceInPaise } }]
-        : []),
-    ];
+    const conditions = buildUpcomingConditions(query);
 
     const rows = await this.prisma.event.findMany({
       where: { AND: conditions },
       orderBy: toOrderByClause(query.orderBy),
       take: query.limit + 1,
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        venue: true,
-        category: true,
-        startsAt: true,
-        priceInPaise: true,
-        seatsAvailable: true,
-      },
+      select: PUBLIC_EVENT_SELECT,
     });
 
     const truncated = rows.length > query.limit;
-    const events: EventListItem[] = (truncated ? rows.slice(0, query.limit) : rows).map((row) => ({
-      id: row.id,
-      code: row.code,
-      name: row.name,
-      venue: row.venue,
-      category: row.category,
-      startsAt: row.startsAt,
-      priceInPaise: row.priceInPaise,
-      seatsAvailable: row.seatsAvailable,
-    }));
+    const events: EventListItem[] = (truncated ? rows.slice(0, query.limit) : rows).map(
+      toPublicEventItem,
+    );
 
     return { events, truncated };
+  }
+
+  async findPaginated(query: PaginatedEventQuery): Promise<PaginatedEventQueryResult> {
+    const conditions: Prisma.EventWhereInput[] = [
+      ...buildUpcomingConditions(query),
+      ...(query.searchContains !== undefined
+        ? [
+            {
+              OR: [
+                {
+                  name: {
+                    contains: escapeLikeLiteral(query.searchContains),
+                    mode: 'insensitive' as const,
+                  },
+                },
+                {
+                  code: {
+                    contains: escapeLikeLiteral(query.searchContains),
+                    mode: 'insensitive' as const,
+                  },
+                },
+                {
+                  venue: {
+                    contains: escapeLikeLiteral(query.searchContains),
+                    mode: 'insensitive' as const,
+                  },
+                },
+              ],
+            },
+          ]
+        : []),
+      ...(query.availabilityStatus === 'on-sale'
+        ? [{ seatsAvailable: { gt: 0 } }]
+        : query.availabilityStatus === 'sold-out'
+          ? [{ seatsAvailable: 0 }]
+          : []),
+    ];
+
+    const filteredWhere: Prisma.EventWhereInput = { AND: conditions };
+    const upcomingWhere: Prisma.EventWhereInput = { startsAt: { gt: query.startsAfter } };
+    const skip = (query.page - 1) * query.limit;
+
+    const [totalItems, rows, totalEvents, onSaleCount, seatSum] = await this.prisma.$transaction([
+      this.prisma.event.count({ where: filteredWhere }),
+      this.prisma.event.findMany({
+        where: filteredWhere,
+        orderBy: toOrderByClause(query.orderBy),
+        skip,
+        take: query.limit,
+        select: PUBLIC_EVENT_SELECT,
+      }),
+      this.prisma.event.count({ where: upcomingWhere }),
+      this.prisma.event.count({ where: { ...upcomingWhere, seatsAvailable: { gt: 0 } } }),
+      this.prisma.event.aggregate({
+        where: upcomingWhere,
+        _sum: { seatsAvailable: true },
+      }),
+    ]);
+
+    const totalPages = Math.max(1, Math.ceil(totalItems / query.limit));
+
+    return {
+      events: rows.map(toPublicEventItem),
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        totalItems,
+        totalPages,
+        hasNextPage: query.page < totalPages,
+        hasPreviousPage: query.page > 1,
+      },
+      stats: {
+        totalEvents,
+        onSaleCount,
+        soldOutCount: Math.max(0, totalEvents - onSaleCount),
+        totalSeatsAvailable: seatSum._sum.seatsAvailable ?? 0,
+      },
+    };
   }
 
   async update(id: string, input: UpdateEventRepositoryInput): Promise<EventRecord | null> {

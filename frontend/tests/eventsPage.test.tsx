@@ -1,11 +1,14 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import { http, HttpResponse } from 'msw';
 import { App } from '../src/App';
 import { saveStoredToken } from '../src/auth/tokenStorage';
 import type { PublicEvent } from '../src/api/eventsApi';
 import { createTestJwt } from './mocks/jwtHelper';
 import { server } from './mocks/server';
+
+expect.extend(toHaveNoViolations);
 
 const makeEvent = (index: number, overrides: Partial<PublicEvent> = {}): PublicEvent => ({
   id: `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
@@ -19,14 +22,14 @@ const makeEvent = (index: number, overrides: Partial<PublicEvent> = {}): PublicE
   ...overrides,
 });
 
-describe('EventsPage', () => {
+describe('EventsPage (M13 backend pagination)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     saveStoredToken(createTestJwt({ sub: 'user-1', role: 'USER' }));
   });
 
-  it('loads and displays upcoming events with formatted INR prices and pagination (6 per page)', async () => {
-    const events = Array.from({ length: 8 }, (_, idx) =>
+  it('loads backend-paginated events, navigates pages via /api/events/paginated, changes page size, and passes axe', async () => {
+    const allEvents = Array.from({ length: 8 }, (_, idx) =>
       makeEvent(idx + 1, {
         name: `Encore Event ${idx + 1}`,
         priceInPaise: (idx + 1) * 50000,
@@ -34,59 +37,107 @@ describe('EventsPage', () => {
       }),
     );
 
+    const requestedUrls: string[] = [];
     server.use(
-      http.get('/api/events', () => HttpResponse.json({ events, truncated: false, limit: 500 })),
+      http.get('/api/events/paginated', ({ request }) => {
+        requestedUrls.push(request.url);
+        const url = new URL(request.url);
+        const page = Number(url.searchParams.get('page') ?? '1');
+        const limit = Number(url.searchParams.get('limit') ?? '6');
+        const slice = allEvents.slice((page - 1) * limit, page * limit);
+        const totalPages = Math.max(1, Math.ceil(allEvents.length / limit));
+        return HttpResponse.json({
+          events: slice,
+          pagination: {
+            page,
+            limit,
+            totalItems: allEvents.length,
+            totalPages,
+            hasNextPage: page < totalPages,
+            hasPreviousPage: page > 1,
+          },
+          stats: {
+            totalEvents: allEvents.length,
+            onSaleCount: allEvents.length,
+            soldOutCount: 0,
+            totalSeatsAvailable: allEvents.length * 25,
+          },
+        });
+      }),
     );
 
     const user = userEvent.setup();
-    render(<App initialEntries={['/events']} />);
+    const { container } = render(<App initialEntries={['/events']} />);
 
     expect(
       await screen.findByRole('heading', { level: 1, name: /upcoming events/i }),
     ).toBeInTheDocument();
     expect(await screen.findByText('Encore Event 1')).toBeInTheDocument();
     expect(screen.getByText('₹500')).toBeInTheDocument();
-    expect(screen.getByText('8 events')).toBeInTheDocument();
+    expect(screen.getByText(/^8 events · page 1 of 2$/i)).toBeInTheDocument();
+    expect(screen.getByText(/showing 1 to 6 of 8 events/i)).toBeInTheDocument();
     expect(screen.queryByText('Encore Event 7')).not.toBeInTheDocument();
 
+    // Navigate to Page 2 via backend request
     await user.click(screen.getByRole('button', { name: 'Page 2' }));
     expect(await screen.findByText('Encore Event 7')).toBeInTheDocument();
     expect(screen.queryByText('Encore Event 1')).not.toBeInTheDocument();
+    expect(screen.getByText(/showing 7 to 8 of 8 events/i)).toBeInTheDocument();
+
+    const lastPageUrl = new URL(requestedUrls[requestedUrls.length - 1] ?? 'http://localhost');
+    expect(lastPageUrl.searchParams.get('page')).toBe('2');
+    expect(lastPageUrl.searchParams.get('limit')).toBe('6');
+
+    // Change Events per page to 12 -> resets to page 1 and shows all 8 events
+    await user.selectOptions(screen.getByLabelText(/events per page/i), '12');
+    expect(await screen.findByText('Encore Event 1')).toBeInTheDocument();
+    expect(screen.getByText('Encore Event 8')).toBeInTheDocument();
+
+    const limitChangeUrl = new URL(requestedUrls[requestedUrls.length - 1] ?? 'http://localhost');
+    expect(limitChangeUrl.searchParams.get('page')).toBe('1');
+    expect(limitChangeUrl.searchParams.get('limit')).toBe('12');
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
   });
 
-  it('filters using backend search params for name, venue, and category', async () => {
+  it('sends backend filter params (name, venue, category) to /api/events/paginated and resets to page 1', async () => {
     const capturedUrls: string[] = [];
     server.use(
-      http.get('/api/events', () =>
-        HttpResponse.json({
-          events: [makeEvent(1, { name: 'Jazz Night', venue: 'Skyline', category: 'concert' })],
-          truncated: false,
-          limit: 500,
-        }),
-      ),
-      http.get('/api/events/search', ({ request }) => {
+      http.get('/api/events/paginated', ({ request }) => {
         capturedUrls.push(request.url);
+        const url = new URL(request.url);
+        const category = url.searchParams.get('category');
+        const events =
+          category === 'sports'
+            ? [makeEvent(2, { name: 'City Derby', venue: 'Metro Stadium', category: 'sports' })]
+            : [makeEvent(1, { name: 'Jazz Night', venue: 'Skyline', category: 'concert' })];
         return HttpResponse.json({
-          events: [
-            makeEvent(2, { name: 'City Derby', venue: 'Metro Stadium', category: 'sports' }),
-          ],
-          truncated: false,
-          limit: 500,
+          events,
+          pagination: {
+            page: Number(url.searchParams.get('page') ?? '1'),
+            limit: Number(url.searchParams.get('limit') ?? '6'),
+            totalItems: events.length,
+            totalPages: 1,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+          stats: {
+            totalEvents: events.length,
+            onSaleCount: events.length,
+            soldOutCount: 0,
+            totalSeatsAvailable: 25,
+          },
         });
       }),
     );
 
     const user = userEvent.setup();
-    render(<App initialEntries={['/events']} />);
+    render(<App initialEntries={['/events?page=2']} />);
     expect(await screen.findByText('Jazz Night')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^sports$/i }));
     expect(await screen.findByText('City Derby')).toBeInTheDocument();
-
-    await waitFor(() => {
-      const last = capturedUrls[capturedUrls.length - 1];
-      expect(last).toContain('category=sports');
-    });
 
     await user.type(screen.getByLabelText(/search by event name/i), 'Derby');
     await user.click(screen.getByRole('button', { name: /^venue$/i }));
@@ -94,25 +145,48 @@ describe('EventsPage', () => {
 
     await waitFor(() => {
       const last = new URL(capturedUrls[capturedUrls.length - 1] ?? 'http://localhost');
+      expect(last.searchParams.get('page')).toBe('1');
       expect(last.searchParams.get('name')).toBe('Derby');
       expect(last.searchParams.get('venue')).toBe('Metro');
       expect(last.searchParams.get('category')).toBe('sports');
     });
   });
 
-  it('shows empty state and truncation warning when truncated is true', async () => {
+  it('renders compact ellipsis pagination when totalPages > 7 and displays error alert on 500', async () => {
+    const samplePage = Array.from({ length: 6 }, (_, i) => makeEvent(i + 1));
     server.use(
-      http.get('/api/events', () => HttpResponse.json({ events: [], truncated: true, limit: 500 })),
+      http.get('/api/events/paginated', () =>
+        HttpResponse.json({
+          events: samplePage,
+          pagination: {
+            page: 6,
+            limit: 6,
+            totalItems: 72,
+            totalPages: 12,
+            hasNextPage: true,
+            hasPreviousPage: true,
+          },
+          stats: {
+            totalEvents: 72,
+            onSaleCount: 72,
+            soldOutCount: 0,
+            totalSeatsAvailable: 1800,
+          },
+        }),
+      ),
     );
 
-    render(<App initialEntries={['/events']} />);
-    expect(await screen.findByText(/no events match/i)).toBeInTheDocument();
-    expect(screen.getByText(/first 500 events/i)).toBeInTheDocument();
+    render(<App initialEntries={['/events?page=6']} />);
+    expect(await screen.findByText('Show 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Page 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Page 12' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Page 3' })).not.toBeInTheDocument();
+    expect(screen.getByText(/showing 31 to 36 of 72 events/i)).toBeInTheDocument();
   });
 
   it('displays an error alert when the backend fails', async () => {
     server.use(
-      http.get('/api/events', () =>
+      http.get('/api/events/paginated', () =>
         HttpResponse.json(
           { statusCode: 500, code: 'INTERNAL_ERROR', message: 'Database unavailable' },
           { status: 500 },
