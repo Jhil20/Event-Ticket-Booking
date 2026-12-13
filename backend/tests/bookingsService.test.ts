@@ -15,6 +15,7 @@ import {
   EventNotFoundError,
   EventStartedError,
   InsufficientSeatsError,
+  SeatAlreadyTakenError,
   SoldOutError,
 } from '../src/errors/domainErrors';
 import type {
@@ -33,6 +34,7 @@ const makeBooking = (overrides: Partial<BookingWithEvent> = {}): BookingWithEven
   userId: VALID_USER_ID,
   eventId: VALID_EVENT_ID,
   tickets: 2,
+  seats: [],
   totalInPaise: 500000,
   status: 'CONFIRMED',
   bookedAt: new Date('2026-12-12T10:00:00.000Z'),
@@ -154,6 +156,18 @@ describe('BookingsService unit tests (fake repository and fake Clock, no DB, no 
       message: 'Event is sold out',
     });
 
+    mocks.bookTickets.mockRejectedValueOnce(new SeatAlreadyTakenError(VALID_EVENT_ID));
+    const seatTakenPromise = service.bookTickets(VALID_USER_ID, VALID_EVENT_ID, {
+      tickets: 1,
+      seats: ['A1'],
+    });
+    await expect(seatTakenPromise).rejects.toBeInstanceOf(ConflictError);
+    await expect(seatTakenPromise).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'SEAT_ALREADY_TAKEN',
+      message: 'One or more selected seats are already taken',
+    });
+
     mocks.bookTickets.mockRejectedValueOnce(new BookingUserNotFoundError(VALID_USER_ID));
     const userNotFoundPromise = service.bookTickets(VALID_USER_ID, VALID_EVENT_ID, { tickets: 1 });
     await expect(userNotFoundPromise).rejects.toBeInstanceOf(UnauthorizedError);
@@ -201,6 +215,36 @@ describe('BookingsService unit tests (fake repository and fake Clock, no DB, no 
       ).rejects.toBeInstanceOf(UnauthorizedError);
     }
 
+    expect(mocks.bookTickets).not.toHaveBeenCalled();
+  });
+
+  it('M11: normalizes seats and rejects invalid seat payloads before repository calls', async () => {
+    const { repo, mocks } = createFakeRepo();
+    const clock: Clock = { now: () => new Date('2026-12-12T10:00:00.000Z') };
+    const service = new BookingsService({ bookingRepository: repo, clock });
+
+    await service.bookTickets(VALID_USER_ID, VALID_EVENT_ID, {
+      tickets: 2,
+      seats: ['a1', 'B12'],
+    });
+    expect(mocks.bookTickets).toHaveBeenCalledWith({
+      userId: VALID_USER_ID,
+      eventId: VALID_EVENT_ID,
+      tickets: 2,
+      seats: ['A1', 'B12'],
+      bookedAt: new Date('2026-12-12T10:00:00.000Z'),
+    });
+
+    mocks.bookTickets.mockClear();
+    for (const invalid of [
+      { tickets: 2, seats: ['A1'] },
+      { tickets: 2, seats: ['a1', 'A1'] },
+      { tickets: 1, seats: ['A0'] },
+    ]) {
+      await expect(
+        service.bookTickets(VALID_USER_ID, VALID_EVENT_ID, invalid),
+      ).rejects.toBeInstanceOf(ValidationError);
+    }
     expect(mocks.bookTickets).not.toHaveBeenCalled();
   });
 

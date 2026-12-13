@@ -33,6 +33,14 @@ describe('EventDetailPage', () => {
       http.get('/api/events', () =>
         HttpResponse.json({ events: [sampleEvent], truncated: false, limit: 500 }),
       ),
+      http.get(`/api/events/${EVENT_ID}/seats`, () =>
+        HttpResponse.json({
+          eventId: EVENT_ID,
+          seatsAvailable: 4,
+          takenSeats: [],
+          mySeats: [],
+        }),
+      ),
       http.post(`/api/events/${EVENT_ID}/book`, async ({ request }) => {
         submittedBody = await request.json();
         return HttpResponse.json(
@@ -42,6 +50,7 @@ describe('EventDetailPage', () => {
               userId: 'user-1',
               eventId: EVENT_ID,
               tickets: 2,
+              seats: ['A1', 'A2'],
               totalInPaise: 300000,
               status: 'CONFIRMED',
               bookedAt: '2026-12-13T10:00:00.000Z',
@@ -61,6 +70,7 @@ describe('EventDetailPage', () => {
             {
               id: '30000000-0000-4000-8000-000000000001',
               tickets: 2,
+              seats: ['A1', 'A2'],
               totalInPaise: 300000,
               status: 'CONFIRMED',
               bookedAt: '2026-12-13T10:00:00.000Z',
@@ -106,7 +116,7 @@ describe('EventDetailPage', () => {
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }));
 
     await waitFor(() => {
-      expect(submittedBody).toEqual({ tickets: 2 });
+      expect(submittedBody).toEqual({ tickets: 2, seats: ['A1', 'A2'] });
     });
 
     expect(
@@ -114,10 +124,71 @@ describe('EventDetailPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('fetches live seats, marks taken/my seats, and refreshes on SEAT_ALREADY_TAKEN', async () => {
+    let seatsCalls = 0;
+
+    server.use(
+      http.get('/api/events', () =>
+        HttpResponse.json({ events: [sampleEvent], truncated: false, limit: 500 }),
+      ),
+      http.get(`/api/events/${EVENT_ID}/seats`, () => {
+        seatsCalls += 1;
+        if (seatsCalls === 1) {
+          return HttpResponse.json({
+            eventId: EVENT_ID,
+            seatsAvailable: 4,
+            takenSeats: ['A3'],
+            mySeats: ['A1'],
+          });
+        }
+        return HttpResponse.json({
+          eventId: EVENT_ID,
+          seatsAvailable: 3,
+          takenSeats: ['A2', 'A3'],
+          mySeats: ['A1'],
+        });
+      }),
+      http.post(`/api/events/${EVENT_ID}/book`, () =>
+        HttpResponse.json(
+          {
+            statusCode: 409,
+            code: 'SEAT_ALREADY_TAKEN',
+            message: 'One or more selected seats are already taken',
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    const user = userEvent.setup();
+    render(<App initialEntries={[`/events/${EVENT_ID}`]} />);
+
+    expect(
+      await screen.findByRole('button', { name: /seat a1, already booked by you/i }),
+    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: /seat a3, taken/i })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: /book 1 ticket/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/already taken/i);
+
+    await waitFor(() => {
+      expect(seatsCalls).toBeGreaterThanOrEqual(2);
+    });
+    expect(await screen.findByRole('button', { name: /seat a2, taken/i })).toBeDisabled();
+  });
+
   it('shows clear conflict message when backend returns SOLD_OUT or INSUFFICIENT_SEATS', async () => {
     server.use(
       http.get('/api/events', () =>
         HttpResponse.json({ events: [sampleEvent], truncated: false, limit: 500 }),
+      ),
+      http.get(`/api/events/${EVENT_ID}/seats`, () =>
+        HttpResponse.json({
+          eventId: EVENT_ID,
+          seatsAvailable: 4,
+          takenSeats: [],
+          mySeats: [],
+        }),
       ),
       http.post(`/api/events/${EVENT_ID}/book`, () =>
         HttpResponse.json(
@@ -147,6 +218,14 @@ describe('EventDetailPage', () => {
           events: [{ ...sampleEvent, seatsAvailable: 0 }],
           truncated: false,
           limit: 500,
+        }),
+      ),
+      http.get(`/api/events/${EVENT_ID}/seats`, () =>
+        HttpResponse.json({
+          eventId: EVENT_ID,
+          seatsAvailable: 0,
+          takenSeats: ['A1', 'A2', 'A3', 'A4'],
+          mySeats: [],
         }),
       ),
     );

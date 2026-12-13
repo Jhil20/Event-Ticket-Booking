@@ -39,6 +39,7 @@ interface MyBookingEventJson {
 interface MyBookingJson {
   id: string;
   tickets: number;
+  seats: string[];
   totalInPaise: number;
   status: 'CONFIRMED' | 'CANCELLED';
   bookedAt: string;
@@ -98,6 +99,7 @@ const EXPECTED_MY_BOOKING_KEYS = [
   'cancelledAt',
   'event',
   'id',
+  'seats',
   'status',
   'tickets',
   'totalInPaise',
@@ -536,6 +538,7 @@ describe('M8 My Bookings & Cancel HTTP & PostgreSQL Integration', () => {
       expect(body.booking).toEqual({
         id: targetBooking.id,
         tickets: 4,
+        seats: [],
         totalInPaise: 500000,
         status: 'CANCELLED',
         bookedAt: '2026-12-12T10:10:00.000Z',

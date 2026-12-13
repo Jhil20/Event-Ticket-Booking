@@ -9,6 +9,7 @@ export interface SerializedBooking {
   userId: string;
   eventId: string;
   tickets: number;
+  seats: string[];
   totalInPaise: number;
   status: BookingStatus;
   bookedAt: string;
@@ -26,6 +27,7 @@ export interface BookingCreatedResponse {
 export interface MyBookingItem {
   id: string;
   tickets: number;
+  seats: string[];
   totalInPaise: number;
   status: BookingStatus;
   bookedAt: string;
@@ -52,15 +54,17 @@ export interface CancelBookingResponse {
 
 /**
  * Reserves `tickets` (1..10) for an event via POST /api/events/:id/book.
+ * When `seats` is provided, the exact seat labels are persisted with the booking.
  */
 export const bookTickets = (
   client: ApiClient,
   eventId: string,
   tickets: number,
+  seats?: string[],
 ): Promise<BookingCreatedResponse> =>
   client.request<BookingCreatedResponse>(`/events/${encodeURIComponent(eventId)}/book`, {
     method: 'POST',
-    body: { tickets },
+    body: seats === undefined ? { tickets } : { tickets, seats },
   });
 
 /**

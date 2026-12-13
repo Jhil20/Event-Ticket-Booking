@@ -14,15 +14,56 @@ const ticketsCountSchema = z
   .min(1, { error: ticketsCountError })
   .max(MAX_TICKETS_PER_BOOKING, { error: ticketsCountError });
 
+const SEAT_LABEL_REGEX = /^[A-Z][1-9]\d{0,2}$/;
+const seatLabelError = 'Each seat label must match format like A1 or B12';
+
+const seatLabelSchema = z
+  .string({ error: seatLabelError })
+  .transform((value) => value.toUpperCase())
+  .refine((value) => SEAT_LABEL_REGEX.test(value), { error: seatLabelError });
+
 /**
  * Strict validation schema for POST /api/events/:id/book.
  */
-export const bookTicketsSchema = z.strictObject(
-  {
-    tickets: ticketsCountSchema,
-  },
-  { error: strictObjectError },
-);
+export const bookTicketsSchema = z
+  .strictObject(
+    {
+      tickets: ticketsCountSchema,
+      seats: z
+        .array(seatLabelSchema, { error: 'seats must be an array of seat labels' })
+        .max(MAX_TICKETS_PER_BOOKING, {
+          error: `seats cannot contain more than ${MAX_TICKETS_PER_BOOKING} labels`,
+        })
+        .optional(),
+    },
+    { error: strictObjectError },
+  )
+  .superRefine((data, ctx) => {
+    if (data.seats === undefined) {
+      return;
+    }
+
+    if (data.seats.length !== data.tickets) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['seats'],
+        message: 'seats length must match tickets count',
+      });
+    }
+
+    const seen = new Set<string>();
+    for (const seat of data.seats) {
+      if (seen.has(seat)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['seats'],
+          message: 'seats must contain unique labels',
+        });
+        break;
+      }
+      seen.add(seat);
+    }
+  });
 
 export type BookTicketsBody = z.infer<typeof bookTicketsSchema>;
 

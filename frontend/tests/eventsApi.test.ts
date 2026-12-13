@@ -1,4 +1,10 @@
-import { getUpcomingEvents, searchEvents, type EventListResponse } from '../src/api/eventsApi';
+import {
+  getEventSeats,
+  getUpcomingEvents,
+  searchEvents,
+  type EventListResponse,
+  type EventSeatsResponse,
+} from '../src/api/eventsApi';
 import type { ApiClient } from '../src/api/apiClient';
 import {
   formatEventDate,
@@ -45,6 +51,19 @@ describe('eventsApi & formatters', () => {
     expect(calls).toEqual(['/events']);
     expect(result.events).toHaveLength(1);
     expect(result.events[0]?.priceInPaise).toBe(240000);
+  });
+
+  it('M11: fetches GET /events/:id/seats for live occupancy', async () => {
+    const seatsResponse: EventSeatsResponse = {
+      eventId: '11111111-1111-4111-8111-111111111111',
+      seatsAvailable: 7,
+      takenSeats: ['B4'],
+      mySeats: ['A1', 'A2'],
+    };
+    const { client, calls } = createStubClient(seatsResponse);
+    const result = await getEventSeats(client, '11111111-1111-4111-8111-111111111111');
+    expect(calls).toEqual(['/events/11111111-1111-4111-8111-111111111111/seats']);
+    expect(result).toEqual(seatsResponse);
   });
 
   it('builds GET /events/search query params strictly matching backend schema', async () => {

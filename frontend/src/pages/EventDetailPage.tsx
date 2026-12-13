@@ -3,11 +3,10 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { ApiClient } from '../api/apiClient';
 import { bookTickets, MAX_TICKETS_PER_BOOKING } from '../api/bookingsApi';
 import { ApiError } from '../api/errors';
-import { getUpcomingEvents, type PublicEvent } from '../api/eventsApi';
+import { getEventSeats, getUpcomingEvents, type PublicEvent } from '../api/eventsApi';
 import { Alert } from '../components/Alert';
 import { EventArtwork } from '../components/EventArtwork';
 import { SeatMap } from '../components/SeatMap';
-import { buildSeatLayout } from '../utils/seatLayout';
 import { StageDiagram } from '../components/StageDiagram';
 import { TicketPrinterLoader } from '../components/TicketPrinterLoader';
 import { Toast } from '../components/Toast';
@@ -15,6 +14,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { getCategoryMeta } from '../utils/categoryTheme';
 import { formatEventDate, formatInrFromPaise } from '../utils/formatters';
+import { buildSeatLayout } from '../utils/seatLayout';
 
 interface EventRouteState {
   event?: PublicEvent;
@@ -34,8 +34,8 @@ const sleep = (ms: number): Promise<void> =>
   ms <= 0 ? Promise.resolve() : new Promise((resolve) => window.setTimeout(resolve, ms));
 
 /**
- * Customer event detail & booking screen replicating the Encore two-column seat-map layout
- * and thermal ticket-printer loader while submitting the real ticket count to POST /api/events/:id/book.
+ * Customer event detail & booking screen with live PostgreSQL-backed seat occupancy
+ * and thermal ticket-printer loader while submitting exact seats to POST /api/events/:id/book.
  */
 export const EventDetailPage = (): JSX.Element => {
   const { id = '' } = useParams<{ id: string }>();
@@ -60,6 +60,9 @@ export const EventDetailPage = (): JSX.Element => {
   const [event, setEvent] = useState<PublicEvent | null>(initialEvent);
   const [isLoading, setIsLoading] = useState(initialEvent === null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [takenSeats, setTakenSeats] = useState<string[]>([]);
+  const [mySeats, setMySeats] = useState<string[]>([]);
+  const [seatsLoaded, setSeatsLoaded] = useState(false);
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [hasUserAdjustedSeats, setHasUserAdjustedSeats] = useState(false);
   const [isBooking, setIsBooking] = useState(false);
@@ -68,33 +71,55 @@ export const EventDetailPage = (): JSX.Element => {
 
   useDocumentTitle(`Encore: ${event?.name ?? 'event'}`);
 
+  const seatsAvailable = event?.seatsAvailable ?? 0;
   const maxAllowedTickets = event
-    ? Math.min(MAX_TICKETS_PER_BOOKING, Math.max(0, event.seatsAvailable))
+    ? Math.min(MAX_TICKETS_PER_BOOKING, Math.max(0, seatsAvailable))
     : 0;
-  const isSoldOut = event !== null && event.seatsAvailable <= 0;
+  const isSoldOut = event !== null && seatsAvailable <= 0;
 
   const seatLayout = useMemo(
     () =>
       event
-        ? buildSeatLayout(event.code || event.id, event.seatsAvailable, MAX_TICKETS_PER_BOOKING)
+        ? buildSeatLayout(seatsAvailable + takenSeats.length + mySeats.length, takenSeats, mySeats)
         : null,
-    [event],
+    [event, seatsAvailable, takenSeats, mySeats],
   );
 
-  // Pre-select the first available seat once the event loads so booking works immediately
   const effectiveSelectedSeats = useMemo<string[]>(() => {
-    if (isSoldOut || !seatLayout) {
+    if (isSoldOut || !seatLayout || !seatsLoaded) {
       return [];
     }
     if (hasUserAdjustedSeats) {
-      return selectedSeats.slice(0, maxAllowedTickets);
+      return selectedSeats
+        .filter((label) => seatLayout.freeSeatLabels.includes(label))
+        .slice(0, maxAllowedTickets);
     }
     const firstFree = seatLayout.freeSeatLabels[0];
     return firstFree ? [firstFree] : [];
-  }, [hasUserAdjustedSeats, isSoldOut, maxAllowedTickets, seatLayout, selectedSeats]);
+  }, [hasUserAdjustedSeats, isSoldOut, maxAllowedTickets, seatLayout, seatsLoaded, selectedSeats]);
 
   const tickets = effectiveSelectedSeats.length;
   const totalInPaise = event ? tickets * event.priceInPaise : 0;
+
+  const refreshSeats = useCallback(async (): Promise<void> => {
+    if (!id) {
+      return;
+    }
+    try {
+      const seats = await getEventSeats(apiClient, id);
+      setTakenSeats(seats.takenSeats);
+      setMySeats(seats.mySeats);
+      setSeatsLoaded(true);
+      setEvent((prev) => (prev ? { ...prev, seatsAvailable: seats.seatsAvailable } : prev));
+      setHasUserAdjustedSeats(false);
+      setSelectedSeats([]);
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.statusCode === 401) {
+        return;
+      }
+      setLoadError(err instanceof Error ? err.message : 'Unable to load seat availability.');
+    }
+  }, [apiClient, id]);
 
   const refreshEventFromList = useCallback(async (): Promise<void> => {
     setLoadError(null);
@@ -102,8 +127,13 @@ export const EventDetailPage = (): JSX.Element => {
       const res = await getUpcomingEvents(apiClient);
       const found = res.events.find((item) => item.id === id) ?? null;
       setEvent(found);
-      setHasUserAdjustedSeats(false);
-      setSelectedSeats([]);
+      if (found) {
+        await refreshSeats();
+      } else {
+        setSeatsLoaded(false);
+        setTakenSeats([]);
+        setMySeats([]);
+      }
     } catch (err: unknown) {
       if (err instanceof ApiError && err.statusCode === 401) {
         return;
@@ -112,33 +142,47 @@ export const EventDetailPage = (): JSX.Element => {
     } finally {
       setIsLoading(false);
     }
-  }, [apiClient, id]);
+  }, [apiClient, id, refreshSeats]);
 
   useEffect(() => {
-    if (initialEvent !== null) {
-      return;
-    }
     let active = true;
-    getUpcomingEvents(apiClient)
-      .then((res) => {
+
+    const load = async (): Promise<void> => {
+      try {
+        let resolvedEvent = initialEvent;
+        if (resolvedEvent === null) {
+          const res = await getUpcomingEvents(apiClient);
+          if (!active) return;
+          resolvedEvent = res.events.find((item) => item.id === id) ?? null;
+          setEvent(resolvedEvent);
+        }
+
+        if (!resolvedEvent) {
+          setSeatsLoaded(false);
+          return;
+        }
+
+        const seats = await getEventSeats(apiClient, id);
         if (!active) return;
-        const found = res.events.find((item) => item.id === id) ?? null;
-        setEvent(found);
+        setTakenSeats(seats.takenSeats);
+        setMySeats(seats.mySeats);
+        setSeatsLoaded(true);
+        setEvent((prev) => (prev ? { ...prev, seatsAvailable: seats.seatsAvailable } : prev));
         setLoadError(null);
-      })
-      .catch((err: unknown) => {
+      } catch (err: unknown) {
         if (!active) return;
         if (err instanceof ApiError && err.statusCode === 401) {
           return;
         }
         setLoadError(err instanceof Error ? err.message : 'Unable to load event details.');
-      })
-      .finally(() => {
+      } finally {
         if (active) {
           setIsLoading(false);
         }
-      });
+      }
+    };
 
+    void load();
     return () => {
       active = false;
     };
@@ -198,9 +242,10 @@ export const EventDetailPage = (): JSX.Element => {
     setBookingError(null);
     setIsBooking(true);
     const startedAt = Date.now();
+    const seatsToBook = [...effectiveSelectedSeats];
 
     try {
-      const result = await bookTickets(apiClient, event.id, tickets);
+      const result = await bookTickets(apiClient, event.id, seatsToBook.length, seatsToBook);
       const elapsed = Date.now() - startedAt;
       const remaining = Math.max(0, getPrinterDelayMs() - elapsed);
       await sleep(remaining);
@@ -215,7 +260,10 @@ export const EventDetailPage = (): JSX.Element => {
         if (err.statusCode === 401) {
           return;
         }
-        if (err.code === 'SOLD_OUT') {
+        if (err.code === 'SEAT_ALREADY_TAKEN') {
+          setBookingError('One or more selected seats are already taken. Seat map refreshed.');
+          void refreshSeats();
+        } else if (err.code === 'SOLD_OUT') {
           setBookingError('This event is sold out.');
           void refreshEventFromList();
         } else if (err.code === 'INSUFFICIENT_SEATS') {
@@ -310,12 +358,12 @@ export const EventDetailPage = (): JSX.Element => {
               <StageDiagram category={event.category} />
             </div>
             <SeatMap
-              seed={event.code || event.id}
               seatsAvailable={event.seatsAvailable}
+              takenSeats={takenSeats}
+              mySeats={mySeats}
               selectedSeats={effectiveSelectedSeats}
-              maxSelectable={maxAllowedTickets}
               onToggleSeat={handleToggleSeat}
-              disabled={isSoldOut || isBooking}
+              disabled={isSoldOut || isBooking || !seatsLoaded}
             />
           </div>
 

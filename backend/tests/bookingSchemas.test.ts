@@ -57,4 +57,38 @@ describe('bookTicketsSchema validation', () => {
       expect(message).not.toContain('RAW_SENTINEL_VALUE_999');
     }
   });
+
+  it('M11: accepts optional unique seat labels normalized to uppercase matching tickets length', () => {
+    const result = bookTicketsSchema.safeParse({ tickets: 2, seats: ['a1', 'B12'] });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).toEqual({ tickets: 2, seats: ['A1', 'B12'] });
+    }
+
+    const noSeats = bookTicketsSchema.safeParse({ tickets: 3 });
+    expect(noSeats.success).toBe(true);
+    if (noSeats.success) {
+      expect(noSeats.data).toEqual({ tickets: 3 });
+    }
+  });
+
+  it('M11: rejects invalid seat labels, case-insensitive duplicates, and length mismatches', () => {
+    const invalidPayloads: unknown[] = [
+      { tickets: 2, seats: ['A1'] },
+      { tickets: 1, seats: ['A1', 'A2'] },
+      { tickets: 2, seats: ['a1', 'A1'] },
+      { tickets: 1, seats: ['A0'] },
+      { tickets: 1, seats: ['1A'] },
+      { tickets: 1, seats: ['AA1'] },
+      { tickets: 1, seats: ['A1234'] },
+      { tickets: 1, seats: [''] },
+      { tickets: 1, seats: [' A1 '] },
+      { tickets: 0, seats: [] },
+    ];
+
+    for (const payload of invalidPayloads) {
+      const result = bookTicketsSchema.safeParse(payload);
+      expect(result.success).toBe(false);
+    }
+  });
 });

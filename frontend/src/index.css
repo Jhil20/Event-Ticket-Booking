@@ -1556,6 +1556,11 @@ input:focus-visible {
   border-color: transparent;
 }
 
+.encore-s.is-mine:disabled {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
 .encore-s[aria-pressed='true'] {
   background: var(--c, var(--acc));
   border-color: var(--c, var(--acc));

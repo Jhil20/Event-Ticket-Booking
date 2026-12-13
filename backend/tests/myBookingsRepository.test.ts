@@ -74,6 +74,7 @@ describe('M8 PrismaBookingRepository unit tests (fake PrismaClient, no DB)', () 
       userId: USER_ID,
       eventId: EVENT_ID,
       tickets: 4,
+      seats: [] as string[],
       totalInPaise: 1000000,
       status: 'CANCELLED' as const,
       bookedAt,
@@ -89,12 +90,16 @@ describe('M8 PrismaBookingRepository unit tests (fake PrismaClient, no DB)', () 
 
     const bookingUpdateMock = jest.fn().mockResolvedValue(updatedBookingRow);
     const bookingFindUniqueMock = jest.fn();
+    const bookingSeatDeleteManyMock = jest.fn().mockResolvedValue({ count: 0 });
     const eventUpdateMock = jest.fn().mockResolvedValue(updatedEventRow);
 
     const txClient = {
       booking: {
         update: bookingUpdateMock,
         findUnique: bookingFindUniqueMock,
+      },
+      bookingSeat: {
+        deleteMany: bookingSeatDeleteManyMock,
       },
       event: {
         update: eventUpdateMock,
@@ -138,6 +143,7 @@ describe('M8 PrismaBookingRepository unit tests (fake PrismaClient, no DB)', () 
         userId: true,
         eventId: true,
         tickets: true,
+        seats: true,
         totalInPaise: true,
         status: true,
         bookedAt: true,
@@ -146,6 +152,13 @@ describe('M8 PrismaBookingRepository unit tests (fake PrismaClient, no DB)', () 
     });
 
     expect(bookingUpdateMock.mock.invocationCallOrder[0]).toBeLessThan(
+      bookingSeatDeleteManyMock.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(bookingSeatDeleteManyMock).toHaveBeenCalledTimes(1);
+    expect(bookingSeatDeleteManyMock).toHaveBeenCalledWith({
+      where: { bookingId: BOOKING_ID },
+    });
+    expect(bookingSeatDeleteManyMock.mock.invocationCallOrder[0]).toBeLessThan(
       eventUpdateMock.mock.invocationCallOrder[0] ?? 0,
     );
 
@@ -167,6 +180,7 @@ describe('M8 PrismaBookingRepository unit tests (fake PrismaClient, no DB)', () 
     expect(result).toEqual({
       id: BOOKING_ID,
       tickets: 4,
+      seats: [],
       totalInPaise: 1000000,
       status: 'CANCELLED',
       bookedAt,
@@ -267,16 +281,19 @@ describe('M8 PrismaBookingRepository unit tests (fake PrismaClient, no DB)', () 
       userId: USER_ID,
       eventId: EVENT_ID,
       tickets: 2,
+      seats: [],
       totalInPaise: 500000,
       status: 'CANCELLED',
       bookedAt,
       cancelledAt,
     });
+    const bookingSeatDeleteManyMock = jest.fn().mockResolvedValue({ count: 0 });
     const eventUpdateMock = jest.fn().mockRejectedValueOnce(genericError);
     const bookingFindManyMock = jest.fn().mockRejectedValueOnce(p1001);
 
     const txClient = {
       booking: { update: bookingUpdateMock, findUnique: jest.fn() },
+      bookingSeat: { deleteMany: bookingSeatDeleteManyMock },
       event: { update: eventUpdateMock },
     };
     const mockPrisma = {
@@ -299,6 +316,7 @@ describe('M8 PrismaBookingRepository unit tests (fake PrismaClient, no DB)', () 
     const row1 = {
       id: '33333333-3333-4333-8333-333333333333',
       tickets: 2,
+      seats: [] as string[],
       totalInPaise: 20000,
       status: 'CONFIRMED' as const,
       bookedAt: new Date('2026-12-12T12:00:00.000Z'),
@@ -339,6 +357,7 @@ describe('M8 PrismaBookingRepository unit tests (fake PrismaClient, no DB)', () 
       select: {
         id: true,
         tickets: true,
+        seats: true,
         totalInPaise: true,
         status: true,
         bookedAt: true,
@@ -455,12 +474,14 @@ describe('M8 Group F — Atomicity & PostgreSQL wire-query verification', () => 
       $transaction: async <T>(
         fn: (tx: {
           booking: typeof prisma.booking;
+          bookingSeat: typeof prisma.bookingSeat;
           event: { update: () => Promise<never> };
         }) => Promise<T>,
       ): Promise<T> =>
         prisma.$transaction(async (tx) => {
           const wrappedTx = {
             booking: tx.booking,
+            bookingSeat: tx.bookingSeat,
             event: {
               update: async (): Promise<never> => {
                 const inTxBooking = await tx.booking.findUnique({ where: { id: booking.id } });

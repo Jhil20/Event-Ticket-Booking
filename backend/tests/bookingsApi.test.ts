@@ -83,6 +83,7 @@ const EXPECTED_BOOKING_KEYS = [
   'event',
   'eventId',
   'id',
+  'seats',
   'status',
   'tickets',
   'totalInPaise',

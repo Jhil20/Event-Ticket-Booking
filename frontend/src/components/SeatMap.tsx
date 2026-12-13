@@ -2,29 +2,37 @@ import { useMemo, type JSX } from 'react';
 import { buildSeatLayout } from '../utils/seatLayout';
 
 export interface SeatMapProps {
-  seed: string;
   seatsAvailable: number;
+  takenSeats: readonly string[];
+  mySeats: readonly string[];
   selectedSeats: readonly string[];
-  maxSelectable: number;
   onToggleSeat: (seatLabel: string) => void;
   disabled?: boolean;
 }
 
+const seatAriaSuffix = (state: 'free' | 'taken' | 'mine', isSelected: boolean): string => {
+  if (state === 'mine') return ', already booked by you';
+  if (state === 'taken') return ', taken';
+  if (isSelected) return ', selected';
+  return ', free';
+};
+
 /**
- * Interactive Encore seat map replicating the theatre seat grid from `Encore_ events (1).html`.
- * Selection drives the real ticket quantity submitted to `POST /api/events/:id/book`.
+ * Interactive Encore seat map driven by live backend occupancy.
+ * Selection drives the exact seats submitted to POST /api/events/:id/book.
  */
 export const SeatMap = ({
-  seed,
   seatsAvailable,
+  takenSeats,
+  mySeats,
   selectedSeats,
-  maxSelectable,
   onToggleSeat,
   disabled = false,
 }: SeatMapProps): JSX.Element => {
+  const capacity = seatsAvailable + takenSeats.length + mySeats.length;
   const layout = useMemo(
-    () => buildSeatLayout(seed, seatsAvailable, maxSelectable),
-    [seed, seatsAvailable, maxSelectable],
+    () => buildSeatLayout(capacity, takenSeats, mySeats),
+    [capacity, takenSeats, mySeats],
   );
 
   const selectedSet = useMemo(() => new Set(selectedSeats), [selectedSeats]);
@@ -49,14 +57,24 @@ export const SeatMap = ({
               <em>{row.rowLabel}</em>
               {row.seats.map((seat) => {
                 const isSelected = selectedSet.has(seat.label);
+                const isOccupied = seat.state === 'taken' || seat.state === 'mine';
+                const className = [
+                  'encore-s',
+                  'encore-focus',
+                  seat.aisleAfter ? 'is-aisle' : '',
+                  seat.state === 'mine' ? 'is-mine' : '',
+                ]
+                  .filter((part) => part.length > 0)
+                  .join(' ');
+
                 return (
                   <button
                     key={seat.label}
                     type="button"
-                    className={`encore-s encore-focus${seat.aisleAfter ? ' is-aisle' : ''}`}
+                    className={className}
                     aria-pressed={isSelected}
-                    aria-label={`Seat ${seat.label}${seat.taken ? ', taken' : isSelected ? ', selected' : ', free'}`}
-                    disabled={seat.taken || disabled}
+                    aria-label={`Seat ${seat.label}${seatAriaSuffix(seat.state, isSelected)}`}
+                    disabled={isOccupied || disabled}
                     onClick={() => onToggleSeat(seat.label)}
                   />
                 );
@@ -87,6 +105,10 @@ export const SeatMap = ({
             aria-hidden="true"
           />
           Taken
+        </span>
+        <span>
+          <i style={{ background: 'var(--ok)', borderColor: 'var(--ok)' }} aria-hidden="true" />
+          Already booked by you
         </span>
       </div>
     </div>

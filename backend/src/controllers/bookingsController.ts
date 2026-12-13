@@ -10,6 +10,7 @@ export interface SerializedBooking {
   userId: string;
   eventId: string;
   tickets: number;
+  seats: string[];
   totalInPaise: number;
   status: BookingStatus;
   bookedAt: string;
@@ -23,6 +24,7 @@ export interface SerializedBooking {
 export interface SerializedMyBooking {
   id: string;
   tickets: number;
+  seats: string[];
   totalInPaise: number;
   status: BookingStatus;
   bookedAt: string;
@@ -42,6 +44,7 @@ const serializeBooking = (booking: BookingWithEvent): SerializedBooking => ({
   userId: booking.userId,
   eventId: booking.eventId,
   tickets: booking.tickets,
+  seats: booking.seats,
   totalInPaise: booking.totalInPaise,
   status: booking.status,
   bookedAt: booking.bookedAt.toISOString(),
@@ -55,6 +58,7 @@ const serializeBooking = (booking: BookingWithEvent): SerializedBooking => ({
 const serializeMyBooking = (booking: MyBookingItem): SerializedMyBooking => ({
   id: booking.id,
   tickets: booking.tickets,
+  seats: booking.seats,
   totalInPaise: booking.totalInPaise,
   status: booking.status,
   bookedAt: booking.bookedAt.toISOString(),
@@ -88,14 +92,27 @@ export class BookingsController {
       throw new UnauthorizedError(UNAUTHENTICATED_MESSAGE);
     }
 
-    const { tickets } = req.body as BookTicketsBody;
+    const { tickets, seats } = req.body as BookTicketsBody;
     const booking = await this.bookingsService.bookTickets(req.user.id, getParamId(req), {
       tickets,
+      ...(seats !== undefined ? { seats } : {}),
     });
 
     res.status(201).json({
       booking: serializeBooking(booking),
     });
+  };
+
+  /**
+   * Handles GET /api/events/:id/seats.
+   */
+  getEventSeats = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError(UNAUTHENTICATED_MESSAGE);
+    }
+
+    const result = await this.bookingsService.getEventSeats(req.user.id, getParamId(req));
+    res.status(200).json(result);
   };
 
   /**

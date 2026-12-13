@@ -6,6 +6,7 @@ import {
   EventNotFoundError,
   EventStartedError,
   InsufficientSeatsError,
+  SeatAlreadyTakenError,
   SoldOutError,
 } from '../errors/domainErrors';
 import type {
@@ -18,8 +19,15 @@ import type {
   BookingWithEventSummary,
   CancelBookingRepositoryInput,
   CreateBookingRepositoryInput,
+  EventSeatsRepository,
+  EventSeatsResult,
+  GetEventSeatsQuery,
 } from './bookingRepository';
-import { isForeignKeyConstraintError, isRecordNotFoundError } from './prismaErrors';
+import {
+  isForeignKeyConstraintError,
+  isRecordNotFoundError,
+  isUniqueConstraintError,
+} from './prismaErrors';
 
 const USER_FOREIGN_KEY_CONSTRAINT = 'bookings_user_id_fkey';
 const CANCEL_EVENT_STARTED_MESSAGE =
@@ -33,6 +41,7 @@ const toBookingWithEvent = (
   userId: booking.userId,
   eventId: booking.eventId,
   tickets: booking.tickets,
+  seats: booking.seats,
   totalInPaise: booking.totalInPaise,
   status: booking.status,
   bookedAt: booking.bookedAt,
@@ -47,6 +56,7 @@ const toBookingWithEventSummary = (
   booking: {
     id: string;
     tickets: number;
+    seats: string[];
     totalInPaise: number;
     status: BookingStatus;
     bookedAt: Date;
@@ -62,6 +72,7 @@ const toBookingWithEventSummary = (
 ): BookingWithEventSummary => ({
   id: booking.id,
   tickets: booking.tickets,
+  seats: booking.seats,
   totalInPaise: booking.totalInPaise,
   status: booking.status,
   bookedAt: booking.bookedAt,
@@ -78,7 +89,9 @@ const toBookingWithEventSummary = (
 /**
  * PostgreSQL-backed BookingRepository executing atomic booking creation, listing, and cancellation.
  */
-export class PrismaBookingRepository implements BookingRepository, BookingOperationsRepository {
+export class PrismaBookingRepository
+  implements BookingRepository, BookingOperationsRepository, EventSeatsRepository
+{
   constructor(private readonly prisma: PrismaClient) {}
 
   async bookTickets(input: CreateBookingRepositoryInput): Promise<BookingWithEvent> {
@@ -134,26 +147,46 @@ export class PrismaBookingRepository implements BookingRepository, BookingOperat
       }
 
       const totalInPaise = updatedEvent.priceInPaise * input.tickets;
+      const normalizedSeats = input.seats ? input.seats.map((seat) => seat.toUpperCase()) : [];
 
+      let createdBooking: PrismaBooking;
       try {
-        const createdBooking = await tx.booking.create({
+        createdBooking = await tx.booking.create({
           data: {
             userId: input.userId,
             eventId: updatedEvent.id,
             tickets: input.tickets,
+            seats: normalizedSeats,
             totalInPaise,
             status: 'CONFIRMED',
             bookedAt: input.bookedAt,
           },
         });
-
-        return toBookingWithEvent(createdBooking, updatedEvent);
       } catch (err: unknown) {
         if (isForeignKeyConstraintError(err, USER_FOREIGN_KEY_CONSTRAINT)) {
           throw new BookingUserNotFoundError(input.userId);
         }
         throw err;
       }
+
+      if (normalizedSeats.length > 0) {
+        try {
+          await tx.bookingSeat.createMany({
+            data: normalizedSeats.map((seatLabel) => ({
+              eventId: updatedEvent.id,
+              bookingId: createdBooking.id,
+              seatLabel,
+            })),
+          });
+        } catch (err: unknown) {
+          if (isUniqueConstraintError(err)) {
+            throw new SeatAlreadyTakenError(updatedEvent.id);
+          }
+          throw err;
+        }
+      }
+
+      return toBookingWithEvent(createdBooking, updatedEvent);
     });
   }
 
@@ -165,6 +198,7 @@ export class PrismaBookingRepository implements BookingRepository, BookingOperat
       select: {
         id: true,
         tickets: true,
+        seats: true,
         totalInPaise: true,
         status: true,
         bookedAt: true,
@@ -196,6 +230,7 @@ export class PrismaBookingRepository implements BookingRepository, BookingOperat
         userId: string;
         eventId: string;
         tickets: number;
+        seats: string[];
         totalInPaise: number;
         status: BookingStatus;
         bookedAt: Date;
@@ -221,6 +256,7 @@ export class PrismaBookingRepository implements BookingRepository, BookingOperat
             userId: true,
             eventId: true,
             tickets: true,
+            seats: true,
             totalInPaise: true,
             status: true,
             bookedAt: true,
@@ -261,6 +297,10 @@ export class PrismaBookingRepository implements BookingRepository, BookingOperat
         throw new Error('tickets must be a positive safe integer');
       }
 
+      await tx.bookingSeat.deleteMany({
+        where: { bookingId: updatedBooking.id },
+      });
+
       const updatedEvent = await tx.event.update({
         where: { id: updatedBooking.eventId },
         data: {
@@ -283,5 +323,44 @@ export class PrismaBookingRepository implements BookingRepository, BookingOperat
         updatedEvent,
       );
     });
+  }
+
+  async getEventSeats(query: GetEventSeatsQuery): Promise<EventSeatsResult> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: query.eventId },
+      select: { id: true, seatsAvailable: true },
+    });
+
+    if (!event) {
+      throw new EventNotFoundError(query.eventId);
+    }
+
+    const activeSeats = await this.prisma.bookingSeat.findMany({
+      where: { eventId: query.eventId },
+      orderBy: { seatLabel: 'asc' },
+      select: {
+        seatLabel: true,
+        booking: {
+          select: { userId: true },
+        },
+      },
+    });
+
+    const mySeats: string[] = [];
+    const takenSeats: string[] = [];
+    for (const row of activeSeats) {
+      if (row.booking.userId === query.userId) {
+        mySeats.push(row.seatLabel);
+      } else {
+        takenSeats.push(row.seatLabel);
+      }
+    }
+
+    return {
+      eventId: event.id,
+      seatsAvailable: event.seatsAvailable,
+      takenSeats,
+      mySeats,
+    };
   }
 }

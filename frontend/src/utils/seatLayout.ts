@@ -1,8 +1,8 @@
-import { createSeededRandom } from './categoryTheme';
+export type SeatOccupancyState = 'free' | 'taken' | 'mine';
 
 export interface SeatCell {
   label: string;
-  taken: boolean;
+  state: SeatOccupancyState;
   aisleAfter: boolean;
 }
 
@@ -25,61 +25,34 @@ const getAisleIndices = (cols: number): number[] => {
 };
 
 /**
- * Generates a deterministic Encore theatre seat layout sized to match the event availability.
- * Guarantees at least `Math.min(maxSelectable, seatsAvailable)` selectable free seats.
+ * Builds a clean theatre seat grid sized from total event capacity.
+ * Taken and already-booked-by-you seats come strictly from backend occupancy arrays.
  */
 export const buildSeatLayout = (
-  seed: string,
-  seatsAvailable: number,
-  maxSelectable: number,
+  capacity: number,
+  takenSeats: readonly string[] = [],
+  mySeats: readonly string[] = [],
 ): SeatLayout => {
-  const safeAvailable = Math.max(0, seatsAvailable);
+  const safeCapacity = Math.max(0, capacity);
   const cols =
-    safeAvailable > 120
+    safeCapacity > 120
       ? 12
-      : safeAvailable > 40
+      : safeCapacity > 40
         ? 10
-        : safeAvailable >= 8
+        : safeCapacity >= 8
           ? 8
-          : Math.max(4, safeAvailable);
+          : Math.max(4, safeCapacity || 4);
   const visualCapacity =
-    safeAvailable <= 0
+    safeCapacity <= 0
       ? 24
-      : Math.min(96, Math.max(cols * 2, Math.ceil(Math.min(safeAvailable, 72) / cols) * cols));
+      : Math.min(96, Math.max(cols * 2, Math.ceil(Math.min(safeCapacity, 72) / cols) * cols));
   const rowCount = Math.ceil(visualCapacity / cols);
   const tierLabel =
-    safeAvailable > 200 ? 'Large venue' : safeAvailable > 60 ? 'Mid-size venue' : 'Intimate venue';
+    safeCapacity > 200 ? 'Large venue' : safeCapacity > 60 ? 'Mid-size venue' : 'Intimate venue';
 
-  const rand = createSeededRandom(seed);
   const aisleIndices = getAisleIndices(cols);
-
-  const allLabels: string[] = [];
-  for (let r = 0; r < rowCount; r += 1) {
-    const rowLabel = String.fromCharCode(65 + r);
-    for (let c = 0; c < cols; c += 1) {
-      allLabels.push(`${rowLabel}${c + 1}`);
-    }
-  }
-
-  const targetFreeCount = Math.min(
-    allLabels.length,
-    safeAvailable <= 0
-      ? 0
-      : Math.max(
-          Math.min(maxSelectable, safeAvailable),
-          Math.min(safeAvailable, Math.round(allLabels.length * 0.65)),
-        ),
-  );
-
-  const takenSet = new Set<string>();
-  const targetTakenCount = allLabels.length - targetFreeCount;
-  if (targetTakenCount > 0) {
-    const shuffled = [...allLabels].sort(() => rand() - 0.5);
-    for (let i = 0; i < targetTakenCount; i += 1) {
-      const label = shuffled[i];
-      if (label) takenSet.add(label);
-    }
-  }
+  const takenSet = new Set(takenSeats.map((seat) => seat.toUpperCase()));
+  const mySet = new Set(mySeats.map((seat) => seat.toUpperCase()));
 
   const rows: SeatRow[] = [];
   const freeSeatLabels: string[] = [];
@@ -89,13 +62,17 @@ export const buildSeatLayout = (
     const seats: SeatCell[] = [];
     for (let c = 0; c < cols; c += 1) {
       const label = `${rowLabel}${c + 1}`;
-      const taken = takenSet.has(label);
-      if (!taken) {
+      const state: SeatOccupancyState = mySet.has(label)
+        ? 'mine'
+        : takenSet.has(label)
+          ? 'taken'
+          : 'free';
+      if (state === 'free') {
         freeSeatLabels.push(label);
       }
       seats.push({
         label,
-        taken,
+        state,
         aisleAfter: aisleIndices.includes(c),
       });
     }

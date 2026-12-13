@@ -143,3 +143,16 @@ export class AlreadyCancelledError extends Error {
     this.bookingId = bookingId;
   }
 }
+
+/**
+ * Pure domain error thrown when one or more requested seats are already reserved for an event.
+ */
+export class SeatAlreadyTakenError extends Error {
+  public readonly eventId?: string;
+
+  constructor(eventId?: string, message = 'One or more selected seats are already taken') {
+    super(message);
+    this.name = new.target.name;
+    this.eventId = eventId;
+  }
+}

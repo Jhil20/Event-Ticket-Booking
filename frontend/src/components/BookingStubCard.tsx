@@ -37,6 +37,7 @@ export const BookingStubCard = ({
   const category = inferVisualCategory(booking.event.code);
   const shortRef = booking.id.slice(0, 8).toUpperCase();
   const ticketLabel = booking.tickets === 1 ? '1 ticket' : `${booking.tickets} tickets`;
+  const seatsLabel = booking.seats.length > 0 ? `Seats ${booking.seats.join(', ')}` : null;
 
   const rand = createSeededRandom(booking.id);
   const qrCells = Array.from({ length: 49 }, () => rand() < 0.42);
@@ -62,6 +63,12 @@ export const BookingStubCard = ({
             {formatEventDate(booking.event.startsAt)}
             <br />
             {ticketLabel}
+            {seatsLabel ? (
+              <>
+                <br />
+                {seatsLabel}
+              </>
+            ) : null}
           </p>
         </div>
         <div className="encore-t-s2">

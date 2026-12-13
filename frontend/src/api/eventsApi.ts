@@ -19,6 +19,13 @@ export interface EventListResponse {
   limit: number;
 }
 
+export interface EventSeatsResponse {
+  eventId: string;
+  seatsAvailable: number;
+  takenSeats: string[];
+  mySeats: string[];
+}
+
 export interface EventSearchFilters {
   name: string;
   venue: string;
@@ -44,6 +51,12 @@ export const EMPTY_EVENT_FILTERS: EventSearchFilters = {
  */
 export const getUpcomingEvents = (client: ApiClient): Promise<EventListResponse> =>
   client.request<EventListResponse>('/events');
+
+/**
+ * Fetches live seat occupancy for an event from GET /api/events/:id/seats.
+ */
+export const getEventSeats = (client: ApiClient, eventId: string): Promise<EventSeatsResponse> =>
+  client.request<EventSeatsResponse>(`/events/${encodeURIComponent(eventId)}/seats`);
 
 /**
  * Builds strict query parameters matching GET /api/events/search and falls back to GET /api/events

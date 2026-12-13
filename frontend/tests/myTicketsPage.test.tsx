@@ -15,6 +15,7 @@ const baseBookings: MyBookingItem[] = [
   {
     id: BOOKING_UP_ID,
     tickets: 2,
+    seats: ['A1', 'A2'],
     totalInPaise: 300000,
     status: 'CONFIRMED',
     bookedAt: '2026-12-12T10:00:00.000Z',
@@ -31,6 +32,7 @@ const baseBookings: MyBookingItem[] = [
   {
     id: BOOKING_PAST_ID,
     tickets: 1,
+    seats: [],
     totalInPaise: 45000,
     status: 'CONFIRMED',
     bookedAt: '2026-11-01T10:00:00.000Z',
@@ -47,6 +49,7 @@ const baseBookings: MyBookingItem[] = [
   {
     id: BOOKING_CAN_ID,
     tickets: 3,
+    seats: ['B1', 'B2', 'B3'],
     totalInPaise: 270000,
     status: 'CANCELLED',
     bookedAt: '2026-12-01T10:00:00.000Z',
@@ -84,6 +87,7 @@ describe('MyTicketsPage', () => {
     expect(await screen.findByText('Neon Parade Live')).toBeInTheDocument();
     expect(screen.getByText(/paid ₹3,000/i)).toBeInTheDocument();
     expect(screen.getByText(/2 tickets/i)).toBeInTheDocument();
+    expect(screen.getByText(/seats a1, a2/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /cancel booking/i })).toBeInTheDocument();
 
     // No fake refund tiers or fake Gate 4

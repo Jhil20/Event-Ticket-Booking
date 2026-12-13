@@ -27,6 +27,7 @@ export interface BookingRecord {
   userId: string;
   eventId: string;
   tickets: number;
+  seats: string[];
   totalInPaise: number;
   status: BookingStatus;
   bookedAt: Date;
@@ -46,6 +47,7 @@ export interface BookingWithEvent extends BookingRecord {
 export interface BookingWithEventSummary {
   id: string;
   tickets: number;
+  seats: string[];
   totalInPaise: number;
   status: BookingStatus;
   bookedAt: Date;
@@ -60,6 +62,7 @@ export interface CreateBookingRepositoryInput {
   userId: string;
   eventId: string;
   tickets: number;
+  seats?: string[];
   bookedAt: Date;
 }
 
@@ -101,4 +104,29 @@ export interface BookingRepository {
 export interface BookingOperationsRepository {
   findByUserId(query: BookingListQuery): Promise<BookingListResult>;
   cancelBooking(input: CancelBookingRepositoryInput): Promise<BookingWithEventSummary>;
+}
+
+/**
+ * Query parameters passed to EventSeatsRepository.getEventSeats.
+ */
+export interface GetEventSeatsQuery {
+  eventId: string;
+  userId: string;
+}
+
+/**
+ * Live seat occupancy snapshot partitioned relative to the authenticated caller.
+ */
+export interface EventSeatsResult {
+  eventId: string;
+  seatsAvailable: number;
+  takenSeats: string[];
+  mySeats: string[];
+}
+
+/**
+ * Persistence contract for querying live seat occupancy for an event.
+ */
+export interface EventSeatsRepository {
+  getEventSeats(query: GetEventSeatsQuery): Promise<EventSeatsResult>;
 }

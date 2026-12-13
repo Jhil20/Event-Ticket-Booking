@@ -83,6 +83,12 @@ export const createEventsRouter = (
   }
 
   if (controllers.bookingsController) {
+    router.get(
+      '/:id/seats',
+      requireAuth,
+      validateParams(eventIdParamSchema),
+      controllers.bookingsController.getEventSeats,
+    );
     router.post(
       '/:id/book',
       requireAuth,

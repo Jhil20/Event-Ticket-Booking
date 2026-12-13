@@ -33,6 +33,7 @@ const makeBookingSummary = (
 ): BookingWithEventSummary => ({
   id: VALID_BOOKING_ID,
   tickets: 2,
+  seats: [],
   totalInPaise: 500000,
   status: 'CONFIRMED',
   bookedAt: new Date('2026-12-12T10:00:00.000Z'),
