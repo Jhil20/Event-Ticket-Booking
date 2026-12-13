@@ -5,6 +5,7 @@
       "root": "backend",
       "framework": "express",
       "entrypoint": "src/vercel.ts",
+      "installCommand": "npm install",
       "buildCommand": "npm run prisma:generate && npm run build"
     },
     "frontend": {
