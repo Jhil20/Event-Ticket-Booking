@@ -14,8 +14,8 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
-        '/health': 'http://localhost:3000',
-        '/api': 'http://localhost:3000',
+        '/health': 'https://encore-amber-eta.vercel.app/',
+        '/api': 'https://encore-amber-eta.vercel.app/',
       },
     },
   };
