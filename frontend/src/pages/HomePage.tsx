@@ -1,19 +1,19 @@
 import type { JSX } from 'react';
+import { Navigate } from 'react-router-dom';
 import { TicketJourneyStage } from '../components/TicketJourneyStage';
 import { useAuth } from '../hooks/useAuth';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 /**
- * Encore Home landing showcase (Event discovery dashboard arrives in M10).
+ * Encore Home landing showcase for logged-out visitors; authenticated users go straight to /events.
  */
 export const HomePage = (): JSX.Element => {
   useDocumentTitle('Encore — Event Ticket Booking');
   const { status } = useAuth();
 
-  return (
-    <TicketJourneyStage
-      ctaHref={status === 'authenticated' ? '/events' : '/login?next=%2Fevents'}
-      ctaLabel={status === 'authenticated' ? 'Browse events' : 'Sign in to browse events'}
-    />
-  );
+  if (status === 'authenticated') {
+    return <Navigate to="/events" replace />;
+  }
+
+  return <TicketJourneyStage ctaHref="/login?next=%2Fevents" ctaLabel="Sign in to browse events" />;
 };

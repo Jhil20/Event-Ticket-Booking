@@ -70,13 +70,22 @@ export const AppShell = (): JSX.Element => {
       )}
 
       {status === 'authenticated' && (
-        <NavLink
-          to="/events"
-          className={getTicketsCtaClass}
-          onClick={() => closeOnSelect && setOpenedOnPath(null)}
-        >
-          Get tickets
-        </NavLink>
+        <>
+          <NavLink
+            to="/tickets"
+            className={navLinkClass}
+            onClick={() => closeOnSelect && setOpenedOnPath(null)}
+          >
+            My tickets
+          </NavLink>
+          <NavLink
+            to="/events"
+            className={getTicketsCtaClass}
+            onClick={() => closeOnSelect && setOpenedOnPath(null)}
+          >
+            Get tickets
+          </NavLink>
+        </>
       )}
 
       {status === 'unauthenticated' && (

@@ -203,4 +203,16 @@ export const handlers = [
 
     return HttpResponse.json({ message: 'Logged out successfully' }, { status: 200 });
   }),
+
+  http.get('/api/events', () =>
+    HttpResponse.json({ events: [], truncated: false, limit: 500 }, { status: 200 }),
+  ),
+
+  http.get('/api/events/search', () =>
+    HttpResponse.json({ events: [], truncated: false, limit: 500 }, { status: 200 }),
+  ),
+
+  http.get('/api/bookings/me', () =>
+    HttpResponse.json({ bookings: [], truncated: false, limit: 500 }, { status: 200 }),
+  ),
 ];

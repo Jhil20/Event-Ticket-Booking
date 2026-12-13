@@ -10,13 +10,15 @@ const hasControlCharacters = (value: string): boolean => {
   return false;
 };
 
+const DEFAULT_AUTHENTICATED_PATH = '/events';
+
 /**
  * Sanitizes a `?next=` redirect target so only safe same-origin relative paths are allowed.
  * Rejects external URLs, protocol-relative (`//`) paths, backslashes, and control characters.
  */
 export const sanitizeNextPath = (rawNext: string | null | undefined): string => {
   if (!rawNext) {
-    return '/';
+    return DEFAULT_AUTHENTICATED_PATH;
   }
 
   const trimmed = rawNext.trim();
@@ -26,17 +28,17 @@ export const sanitizeNextPath = (rawNext: string | null | undefined): string => 
     trimmed.startsWith('/\\') ||
     hasControlCharacters(trimmed)
   ) {
-    return '/';
+    return DEFAULT_AUTHENTICATED_PATH;
   }
 
   try {
     const parsed = new URL(trimmed, INTERNAL_ORIGIN);
     if (parsed.origin !== INTERNAL_ORIGIN) {
-      return '/';
+      return DEFAULT_AUTHENTICATED_PATH;
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
-    return '/';
+    return DEFAULT_AUTHENTICATED_PATH;
   }
 };
 

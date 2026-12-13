@@ -171,7 +171,7 @@ describe('Group D — Login form', () => {
     renderLogin('/login');
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /event ticket booking/i }),
+      await screen.findByRole('heading', { level: 1, name: /upcoming events/i }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { level: 1, name: /welcome back/i }),

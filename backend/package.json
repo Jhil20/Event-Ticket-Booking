@@ -16,7 +16,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:test": "tsx scripts/migrateTestDb.ts",
-    "seed:admin": "tsx scripts/seedAdmin.ts"
+    "seed:admin": "tsx scripts/seedAdmin.ts",
+    "seed:events": "tsx scripts/seedEvents.ts"
   },
   "keywords": [],
   "author": "",

@@ -90,8 +90,20 @@ describe('Group E — Route protection', () => {
     await user.click(screen.getByRole('button', { name: /^log in$/i }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /event ticket booking/i }),
+      await screen.findByRole('heading', { level: 1, name: /upcoming events/i }),
     ).toBeInTheDocument();
+  });
+
+  it('redirects a logged-in user visiting / directly to /events instead of the landing page', async () => {
+    saveStoredToken(createTestJwt({ sub: 'u-logged-in', role: 'USER' }));
+    render(<App initialEntries={['/']} />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /upcoming events/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 1, name: /event ticket booking/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('50. a 401 from an API request on a protected page logs user out and redirects to Login without looping', async () => {

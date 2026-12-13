@@ -2,9 +2,11 @@ import type { JSX } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { AdminPlaceholderPage } from '../pages/AdminPlaceholderPage';
-import { EventsPlaceholderPage } from '../pages/EventsPlaceholderPage';
+import { EventDetailPage } from '../pages/EventDetailPage';
+import { EventsPage } from '../pages/EventsPage';
 import { HomePage } from '../pages/HomePage';
 import { LoginPage } from '../pages/LoginPage';
+import { MyTicketsPage } from '../pages/MyTicketsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { UnauthorizedPage } from '../pages/UnauthorizedPage';
@@ -26,7 +28,9 @@ export const AppRouter = (): JSX.Element => (
       </Route>
 
       <Route element={<ProtectedRoute />}>
-        <Route path="/events" element={<EventsPlaceholderPage />} />
+        <Route path="/events" element={<EventsPage />} />
+        <Route path="/events/:id" element={<EventDetailPage />} />
+        <Route path="/tickets" element={<MyTicketsPage />} />
       </Route>
 
       <Route element={<AdminRoute />}>

@@ -635,3 +635,948 @@ input:focus-visible {
     transition: none;
   }
 }
+
+/* ---------- M10 Encore Events, Booking & My Tickets ---------- */
+.encore-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 4vw, 48px) calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+.encore-page h1 {
+  font:
+    700 clamp(1.8rem, 4vw, 2.6rem) / 1.05 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -0.02em;
+}
+
+.encore-page h2 {
+  font:
+    700 1.25rem Fraunces,
+    Georgia,
+    serif;
+}
+
+.encore-sub {
+  color: var(--mut);
+  margin: 6px 0 22px;
+}
+
+.encore-btn {
+  border: 0;
+  border-radius: 12px;
+  background: var(--acc);
+  color: var(--ink);
+  font-weight: 800;
+  padding: 11px 20px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition:
+    opacity 0.2s,
+    transform 0.15s;
+}
+
+.encore-btn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.encore-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.encore-btn-g {
+  background: transparent;
+  color: var(--tx);
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.encore-btn-d {
+  background: var(--err);
+  color: var(--ink);
+}
+
+.encore-tag {
+  display: inline-block;
+  padding: 2px 11px;
+  border-radius: 99px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--c, var(--acc));
+  color: var(--ink);
+}
+
+/* Filters */
+.encore-fb {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.encore-srch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 8px 6px 20px;
+  border-radius: 99px;
+  background: var(--srf);
+  border: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.encore-srch:focus-within {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 22%, transparent);
+}
+
+.encore-srch input {
+  flex: 1;
+  min-width: 140px;
+  height: 40px;
+  background: none;
+  border: 0;
+  font-size: 1.02rem;
+  color: var(--tx);
+}
+
+.encore-srch input:focus-visible {
+  outline: 0;
+}
+
+.encore-srch-mode {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 99px;
+  background: var(--bg);
+}
+
+.encore-srch-mode button {
+  border: 0;
+  background: transparent;
+  color: var(--mut);
+  border-radius: 99px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.encore-srch-mode button[aria-pressed='true'] {
+  background: var(--srf);
+  color: var(--tx);
+}
+
+.encore-srch .encore-x {
+  border: 0;
+  background: var(--bg);
+  border-radius: 99px;
+  padding: 9px 16px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  color: var(--mut);
+}
+
+.encore-frow {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.encore-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.encore-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: transparent;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.encore-chips button i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.encore-chips button[aria-pressed='true'] {
+  background: var(--tx);
+  color: var(--bg);
+  border-color: transparent;
+}
+
+.encore-dds {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.encore-dd {
+  position: relative;
+}
+
+.encore-dd summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 0.92rem;
+  background: var(--srf);
+}
+
+.encore-dd summary::-webkit-details-marker {
+  display: none;
+}
+
+.encore-dd summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.encore-dd[open] summary {
+  border-color: var(--acc);
+}
+
+.encore-dp {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  width: 290px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--srf);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 40px -12px #000a;
+  display: grid;
+  gap: 12px;
+}
+
+.encore-dp .encore-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.encore-dp label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--mut);
+}
+
+.encore-dp input {
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--tx);
+  padding: 0 10px;
+  width: 100%;
+}
+
+.encore-pre {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.encore-pre button {
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.encore-pre button:hover {
+  border-color: var(--acc);
+}
+
+/* Cards & Grid */
+.encore-cnt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  color: var(--mut);
+  font-size: 0.92rem;
+}
+
+.encore-ev {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 18px;
+}
+
+.encore-card {
+  background: var(--srf);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  transition:
+    border-color 0.2s,
+    transform 0.2s;
+}
+
+.encore-card:hover {
+  border-color: var(--c, var(--acc));
+  transform: translateY(-2px);
+}
+
+.encore-card-b {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+
+.encore-card h3 {
+  font:
+    700 1.2rem / 1.1 Fraunces,
+    Georgia,
+    serif;
+}
+
+.encore-mt {
+  color: var(--mut);
+  font-size: 0.88rem;
+}
+
+.encore-card-f {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.encore-band {
+  height: 150px;
+  position: relative;
+  overflow: hidden;
+}
+
+.encore-band svg,
+.encore-ev-hero svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.encore-band .encore-ct,
+.encore-band .encore-pr {
+  position: absolute;
+  top: 10px;
+  padding: 3px 11px;
+  border-radius: 99px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.encore-band .encore-ct {
+  left: 10px;
+  background: #000a;
+  color: #fff;
+}
+
+.encore-band .encore-pr {
+  right: 10px;
+  background: var(--acc);
+  color: var(--ink);
+}
+
+.encore-empty {
+  padding: 40px 0;
+  text-align: center;
+  color: var(--mut);
+}
+
+/* Pagination */
+.encore-pg {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 28px;
+}
+
+.encore-pg button {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: transparent;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.encore-pg button:hover:not(:disabled) {
+  border-color: var(--acc);
+}
+
+.encore-pg button[aria-current='page'] {
+  background: var(--tx);
+  color: var(--bg);
+  border-color: transparent;
+}
+
+.encore-pg button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.encore-pg span {
+  width: 100%;
+  text-align: center;
+  color: var(--mut);
+  font-size: 0.88rem;
+  margin-top: 6px;
+}
+
+/* Booking page */
+.encore-ev-hero {
+  height: clamp(150px, 26vw, 260px);
+  border-radius: 16px;
+  overflow: hidden;
+  margin: 16px 0 20px;
+}
+
+.encore-bk {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 24px;
+  align-items: start;
+}
+
+.encore-pan {
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--srf);
+  border: 1px solid var(--line);
+}
+
+.encore-stg {
+  margin: 0 6% 18px;
+  color: var(--mut);
+}
+
+.encore-stg svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.encore-sum {
+  position: sticky;
+  top: 84px;
+  display: grid;
+  gap: 14px;
+}
+
+.encore-sum .encore-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.encore-sum .encore-tot {
+  font:
+    700 1.7rem Fraunces,
+    Georgia,
+    serif;
+}
+
+.encore-hold {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c, var(--acc)) 18%, transparent);
+  font-size: 0.9rem;
+}
+
+.encore-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.encore-stepper button {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--srf);
+  color: var(--tx);
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.encore-stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.encore-stepper output {
+  font:
+    700 1.35rem Fraunces,
+    Georgia,
+    serif;
+  min-width: 2ch;
+  text-align: center;
+}
+
+.encore-pol {
+  font-size: 0.82rem;
+  color: var(--mut);
+}
+
+/* Tickets */
+.encore-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 22px;
+}
+
+.encore-tabs button {
+  background: none;
+  border: 0;
+  padding: 11px 16px;
+  font-weight: 600;
+  color: var(--mut);
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+}
+
+.encore-tabs button[aria-selected='true'] {
+  color: var(--tx);
+  border-color: var(--acc);
+}
+
+.encore-tix {
+  display: grid;
+  gap: 22px;
+}
+
+.encore-t {
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  position: relative;
+}
+
+.encore-t-tp {
+  display: flex;
+  min-height: 150px;
+}
+
+.encore-t::before,
+.encore-t::after {
+  content: '';
+  position: absolute;
+  top: 75px;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.encore-t::before {
+  left: -10px;
+}
+
+.encore-t::after {
+  right: -10px;
+}
+
+.encore-t-im {
+  width: 96px;
+  flex: none;
+  border-radius: 16px 0 0 16px;
+  overflow: hidden;
+}
+
+.encore-t-im svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.encore-t-m {
+  flex: 1;
+  padding: 18px 22px;
+  min-width: 0;
+}
+
+.encore-t h3 {
+  font:
+    700 1.45rem / 1.1 Fraunces,
+    Georgia,
+    serif;
+  margin: 8px 0;
+}
+
+.encore-t p {
+  font-size: 0.9rem;
+  opacity: 0.78;
+}
+
+.encore-t-s2 {
+  width: 112px;
+  border-left: 2px dashed #1c142055;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.encore-t-qr {
+  width: 70px;
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  margin: 0 auto 6px;
+}
+
+.encore-t-qr i.k {
+  background: var(--ink);
+}
+
+.encore-t.is-cancelled .encore-t-m,
+.encore-t.is-cancelled .encore-t-s2 {
+  opacity: 0.5;
+}
+
+.encore-t.is-cancelled h3 {
+  text-decoration: line-through;
+}
+
+.encore-ta {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 12px 22px;
+  border-top: 1px solid #1c142026;
+  font-size: 0.88rem;
+}
+
+.encore-cp {
+  padding: 14px 22px 18px;
+  background: #d62f4b14;
+  border-radius: 0 0 16px 16px;
+  border-top: 1px solid #d62f4b55;
+  font-size: 0.92rem;
+}
+
+.encore-cp-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+/* Toast */
+.encore-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  background: var(--tx);
+  color: var(--bg);
+  padding: 12px 20px;
+  border-radius: 12px;
+  font-weight: 600;
+  z-index: 50;
+  box-shadow: 0 10px 30px #0006;
+}
+
+/* Thermal Ticket Printer Loader */
+.encore-ld {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+}
+
+.encore-pn {
+  width: 250px;
+  text-align: center;
+}
+
+.encore-pbody {
+  height: 46px;
+  border-radius: 14px;
+  background: var(--srf);
+  border: 1px solid var(--line);
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 12px 30px -10px #0008;
+  z-index: 2;
+}
+
+.encore-slot {
+  width: 78%;
+  height: 8px;
+  border-radius: 4px;
+  background: #000;
+}
+
+.encore-led {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: encore-bl 0.5s steps(2) infinite;
+}
+
+@keyframes encore-bl {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.encore-win {
+  height: 230px;
+  overflow: hidden;
+  margin: -4px 14px 0;
+}
+
+.encore-pt {
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 0 0 12px 12px;
+  padding: 16px;
+  text-align: left;
+  display: grid;
+  gap: 10px;
+  transform: translateY(-100%);
+  animation: encore-feed 1.4s steps(14) forwards;
+}
+
+.encore-pt::before {
+  content: '';
+  height: 10px;
+  width: 42%;
+  border-radius: 99px;
+  background: var(--acc);
+}
+
+.encore-pt b {
+  font:
+    700 1.25rem Fraunces,
+    Georgia,
+    serif;
+}
+
+.encore-pt .encore-l {
+  display: block;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--ink);
+  opacity: 0.8;
+}
+
+.encore-pt .encore-bc {
+  height: 34px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ink) 0 2px,
+    transparent 2px 5px,
+    var(--ink) 5px 6px,
+    transparent 6px 9px
+  );
+}
+
+.encore-pt .encore-cut {
+  border-top: 2px dashed #1c142055;
+}
+
+@keyframes encore-feed {
+  to {
+    transform: none;
+  }
+}
+
+.encore-ld p {
+  margin-top: 18px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .encore-pt {
+    animation: none;
+    transform: none;
+  }
+  .encore-led {
+    animation: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .encore-t-im {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .encore-dp {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    top: auto;
+    width: auto;
+  }
+  .encore-bk {
+    grid-template-columns: 1fr;
+  }
+  .encore-sum {
+    position: static;
+  }
+  .encore-t-s2 {
+    width: 84px;
+  }
+}
+
+/* ---------- M10 Encore Interactive Seat Map ---------- */
+.encore-vt {
+  text-align: center;
+  color: var(--mut);
+  font-size: 0.85rem;
+  margin: -8px 0 14px;
+}
+
+.encore-sw {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.encore-sr {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--g, 5px);
+  margin-bottom: var(--g, 6px);
+}
+
+.encore-sr em {
+  width: 18px;
+  font-style: normal;
+  color: var(--mut);
+  font-size: 0.78rem;
+  flex: none;
+}
+
+.encore-s {
+  flex: 1 1 0;
+  min-width: 18px;
+  max-width: 34px;
+  aspect-ratio: 1;
+  border-radius: 30% 30% 12% 12%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.12s;
+}
+
+.encore-s:hover:not(:disabled) {
+  border-color: var(--c, var(--acc));
+  transform: translateY(-1px);
+}
+
+.encore-s.is-aisle {
+  margin-right: 3%;
+}
+
+.encore-s:disabled {
+  cursor: not-allowed;
+  background: color-mix(in srgb, var(--mut) 35%, transparent);
+  border-color: transparent;
+}
+
+.encore-s[aria-pressed='true'] {
+  background: var(--c, var(--acc));
+  border-color: var(--c, var(--acc));
+}
+
+.encore-lg {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  font-size: 0.82rem;
+  color: var(--mut);
+}
+
+.encore-lg i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border: 1px solid var(--line);
+}
