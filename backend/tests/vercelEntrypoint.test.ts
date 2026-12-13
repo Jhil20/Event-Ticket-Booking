@@ -5,6 +5,7 @@ import request from 'supertest';
 import { JwtTokenService } from '../src/auth/jwtTokenService';
 import type { DatabaseClient } from '../src/db/prisma';
 import type { Clock } from '../src/utils/clock';
+import indexVercelApp from '../src/index';
 import defaultVercelApp, {
   createLazyVercelApp,
   createVercelApp,
@@ -35,8 +36,9 @@ describe('Vercel Express entrypoint and multi-service config', () => {
     ping: jest.fn<Promise<void>, []>().mockResolvedValue(undefined),
   });
 
-  it('exports a default Express app without eagerly throwing or requiring DATABASE_URL on import', () => {
+  it('exports a default Express app from both src/vercel.ts and src/index.ts without eagerly requiring DATABASE_URL', () => {
     expect(typeof defaultVercelApp).toBe('function');
+    expect(typeof indexVercelApp).toBe('function');
   });
 
   it('initializes lazily once across warm requests and routes /api/health and 404 responses', async () => {
@@ -180,12 +182,15 @@ describe('Vercel Express entrypoint and multi-service config', () => {
     expect(parsed.services?.['backend']).toMatchObject({
       root: 'backend',
       framework: 'express',
-      entrypoint: 'src/vercel.ts',
+      entrypoint: 'src/index.ts',
+      installCommand: 'npm install',
     });
+    expect(parsed.services?.['backend']?.buildCommand).toBeUndefined();
     expect(parsed.services?.['frontend']).toMatchObject({
       root: 'frontend',
       framework: 'vite',
     });
+    expect(parsed.services?.['frontend']?.rewrites).toBeUndefined();
 
     const entrypointPath = path.join(
       repoRoot,
@@ -193,6 +198,10 @@ describe('Vercel Express entrypoint and multi-service config', () => {
       parsed.services?.['backend']?.entrypoint ?? '',
     );
     expect(fs.existsSync(entrypointPath)).toBe(true);
+
+    const schemaPath = path.join(repoRoot, 'backend', 'prisma', 'schema.prisma');
+    const schemaContent = fs.readFileSync(schemaPath, 'utf8');
+    expect(schemaContent).toMatch(/binaryTargets\s*=\s*\[[^\]]*"rhel-openssl-3\.0\.x"[^\]]*\]/);
 
     expect(parsed.rewrites).toEqual([
       { source: '/api/(.*)', destination: { service: 'backend' } },

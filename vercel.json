@@ -4,20 +4,13 @@
     "backend": {
       "root": "backend",
       "framework": "express",
-      "entrypoint": "src/vercel.ts",
-      "installCommand": "npm install",
-      "buildCommand": "npm run prisma:generate && npm run build"
+      "entrypoint": "src/index.ts",
+      "installCommand": "npm install"
     },
     "frontend": {
       "root": "frontend",
       "framework": "vite",
-      "outputDirectory": "dist",
-      "rewrites": [
-        {
-          "source": "/(.*)",
-          "destination": "/index.html"
-        }
-      ]
+      "outputDirectory": "dist"
     }
   },
   "rewrites": [
