@@ -11,9 +11,14 @@ import {
 } from '../api/eventsApi';
 import { AdminDeletePanel } from '../components/AdminDeletePanel';
 import { Alert } from '../components/Alert';
+import {
+  GateScannerLoader,
+  PerforatedProgressLoader,
+  TearRefundLoader,
+  TicketSkeletonLoader,
+} from '../components/EncoreLoaders';
 import { EventArtwork } from '../components/EventArtwork';
 import { PageSizeSelector, PaginationBar } from '../components/PaginationBar';
-import { TicketPrinterLoader } from '../components/TicketPrinterLoader';
 import { Toast } from '../components/Toast';
 import { useApiClient } from '../hooks/useApiClient';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -56,6 +61,7 @@ export const AdminEventsPage = (): JSX.Element => {
   });
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchKind, setFetchKind] = useState<'initial' | 'search' | 'page' | 'refresh'>('initial');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -70,6 +76,8 @@ export const AdminEventsPage = (): JSX.Element => {
 
   const tableContainerRef = useRef<HTMLDivElement | null>(null);
   const prevSearchRef = useRef(searchText);
+  const prevFiltersRef = useRef({ categoryFilter, statusFilter, reloadTick });
+  const hasFetchedOnceRef = useRef(false);
 
   const updateUrlPagination = (nextPage: number, nextLimit: number): void => {
     setSearchParams(
@@ -93,11 +101,28 @@ export const AdminEventsPage = (): JSX.Element => {
 
   useEffect(() => {
     const searchChanged = prevSearchRef.current !== searchText;
+    const prevMeta = prevFiltersRef.current;
+    const filterChanged =
+      searchChanged ||
+      prevMeta.categoryFilter !== categoryFilter ||
+      prevMeta.statusFilter !== statusFilter;
+    const reloadChanged = prevMeta.reloadTick !== reloadTick;
     prevSearchRef.current = searchText;
+    prevFiltersRef.current = { categoryFilter, statusFilter, reloadTick };
     const delayMs = searchChanged ? SEARCH_DEBOUNCE_MS : 0;
+
+    const nextKind: 'initial' | 'search' | 'page' | 'refresh' = !hasFetchedOnceRef.current
+      ? 'initial'
+      : reloadChanged
+        ? 'refresh'
+        : filterChanged
+          ? 'search'
+          : 'page';
 
     let cancelled = false;
     const fetchPage = (): void => {
+      hasFetchedOnceRef.current = true;
+      setFetchKind(nextKind);
       setIsLoading(true);
       getPaginatedEvents(apiClient, {
         page,
@@ -293,8 +318,10 @@ export const AdminEventsPage = (): JSX.Element => {
         </div>
       )}
 
+      {isDeleting && <TearRefundLoader showCoin={false} message="Deleting event…" />}
+
       {isLoading && !hasLoadedOnce ? (
-        <TicketPrinterLoader message="Loading admin events..." />
+        <TicketSkeletonLoader variant="table" count={limit} label="Loading admin events…" />
       ) : (
         <>
           <div className="encore-cnt" ref={tableContainerRef}>
@@ -306,6 +333,12 @@ export const AdminEventsPage = (): JSX.Element => {
             </span>
             <PageSizeSelector limit={limit} onLimitChange={handleLimitChange} />
           </div>
+
+          {isLoading && fetchKind === 'page' && (
+            <PerforatedProgressLoader inline message="Loading page…" />
+          )}
+
+          {isLoading && fetchKind === 'search' && <GateScannerLoader message="Searching events…" />}
 
           <div
             className={`encore-pan encore-admin-tw${isLoading ? ' is-loading' : ''}`}

@@ -1,15 +1,20 @@
 import type { JSX } from 'react';
+import { EncoreLoaderShell } from './EncoreLoaders';
 
 export interface TicketPrinterLoaderProps {
   message: string;
+  overlay?: boolean;
 }
 
 /**
- * Encore thermal ticket-printer loading overlay (respects prefers-reduced-motion via CSS).
+ * Encore thermal ticket-printer loader (customer app start & post-payment only).
  */
-export const TicketPrinterLoader = ({ message }: TicketPrinterLoaderProps): JSX.Element => (
-  <div className="encore-ld" role="status" aria-live="polite">
-    <div className="encore-pn">
+export const TicketPrinterLoader = ({
+  message,
+  overlay = true,
+}: TicketPrinterLoaderProps): JSX.Element => (
+  <EncoreLoaderShell kind="print" message={message} overlay={overlay}>
+    <div className="encore-pn" aria-hidden="true">
       <div className="encore-pbody">
         <span className="encore-led" />
         <div className="encore-slot" />
@@ -24,7 +29,6 @@ export const TicketPrinterLoader = ({ message }: TicketPrinterLoaderProps): JSX.
           <span className="encore-cut" />
         </div>
       </div>
-      <p>{message}</p>
     </div>
-  </div>
+  </EncoreLoaderShell>
 );

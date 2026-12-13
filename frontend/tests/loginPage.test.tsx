@@ -120,7 +120,9 @@ describe('Group D — Login form', () => {
     const submitButton = screen.getByRole('button', { name: /^log in$/i });
     await user.dblClick(submitButton);
 
-    expect(screen.getByRole('button', { name: /logging in/i })).toBeDisabled();
+    const busyBtn = screen.getByRole('button', { name: /logging in/i });
+    expect(busyBtn).toBeDisabled();
+    expect(busyBtn).toHaveClass('encore-btn-ticket', 'is-busy');
 
     await waitFor(() => {
       expect(requestCount).toBe(1);

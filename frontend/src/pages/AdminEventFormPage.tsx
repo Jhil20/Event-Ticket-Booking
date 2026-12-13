@@ -10,9 +10,9 @@ import {
 } from '../api/eventsApi';
 import { Alert } from '../components/Alert';
 import { EncoreDateTimePicker } from '../components/EncoreDateTimePicker';
+import { PerforatedProgressLoader } from '../components/EncoreLoaders';
 import { SeatMap } from '../components/SeatMap';
 import { StageDiagram } from '../components/StageDiagram';
-import { TicketPrinterLoader } from '../components/TicketPrinterLoader';
 import { useApiClient } from '../hooks/useApiClient';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { EVENT_CATEGORIES, getCategoryMeta, type EventCategory } from '../utils/categoryTheme';
@@ -313,7 +313,7 @@ export const AdminEventFormPage = (): JSX.Element => {
   if (isLoading) {
     return (
       <div className="encore-admin-main">
-        <TicketPrinterLoader message="Loading event..." />
+        <PerforatedProgressLoader message="Loading event…" />
       </div>
     );
   }
@@ -613,8 +613,14 @@ export const AdminEventFormPage = (): JSX.Element => {
           </div>
         )}
 
+        {isSubmitting && <PerforatedProgressLoader inline message="Saving event…" />}
+
         <div className="encore-admin-bar-actions">
-          <button type="submit" disabled={isSubmitting} className="encore-focus encore-admin-btn">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className={`encore-focus encore-admin-btn encore-btn-ticket${isSubmitting ? ' is-busy' : ''}`}
+          >
             {isSubmitting ? 'Saving...' : isEdit ? 'Save changes' : 'Add event'}
           </button>
           <Link

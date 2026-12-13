@@ -33,7 +33,7 @@ export const Button = ({
   <button
     type={type}
     disabled={Boolean(disabled || isLoading)}
-    className={`encore-focus inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 py-3 text-base transition ${VARIANT_CLASSES[variant]} ${className}`}
+    className={`encore-focus encore-btn-ticket${isLoading ? ' is-busy' : ''} inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 py-3 text-base transition ${VARIANT_CLASSES[variant]} ${className}`}
     {...props}
   >
     {isLoading && loadingLabel ? loadingLabel : children}

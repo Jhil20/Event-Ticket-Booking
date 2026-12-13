@@ -1374,7 +1374,7 @@ input:focus-visible {
   box-shadow: 0 10px 30px #0006;
 }
 
-/* Thermal Ticket Printer Loader */
+/* Thermal Ticket Printer Loader & Encore Loaders (M14) */
 .encore-ld {
   position: fixed;
   inset: 0;
@@ -1384,6 +1384,22 @@ input:focus-visible {
   backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 18px;
+}
+
+.encore-ld-inline {
+  display: grid;
+  place-items: center;
+  gap: 14px;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.encore-ld p,
+.encore-ld-inline p {
+  font-weight: 600;
+  margin: 0;
 }
 
 .encore-pn {
@@ -1428,7 +1444,7 @@ input:focus-visible {
 }
 
 .encore-win {
-  height: 230px;
+  height: 205px;
   overflow: hidden;
   margin: -4px 14px 0;
 }
@@ -1442,7 +1458,7 @@ input:focus-visible {
   display: grid;
   gap: 10px;
   transform: translateY(-100%);
-  animation: encore-feed 1.4s steps(14) forwards;
+  animation: encore-feed 3.2s infinite;
 }
 
 .encore-pt::before {
@@ -1468,8 +1484,8 @@ input:focus-visible {
   opacity: 0.8;
 }
 
-.encore-pt .encore-bc {
-  height: 34px;
+.encore-pt .encore-bc,
+.encore-bcv {
   background: repeating-linear-gradient(
     90deg,
     var(--ink) 0 2px,
@@ -1479,28 +1495,612 @@ input:focus-visible {
   );
 }
 
+.encore-pt .encore-bc {
+  height: 34px;
+}
+
 .encore-pt .encore-cut {
   border-top: 2px dashed #1c142055;
 }
 
 @keyframes encore-feed {
-  to {
+  0% {
+    transform: translateY(-100%);
+    animation-timing-function: steps(14);
+  }
+  60% {
     transform: none;
+    animation-timing-function: ease-in;
+  }
+  82% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(105%);
   }
 }
 
-.encore-ld p {
-  margin-top: 18px;
+/* 2. Gate scanner */
+.encore-sc {
+  position: relative;
+  width: 210px;
+  transform: rotate(-3deg);
+}
+
+.encore-stk {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 14px;
+  height: 98px;
+}
+
+.encore-bcv {
+  width: 72px;
+  height: 68px;
+  flex: none;
+}
+
+.encore-sc-tx {
+  flex: 1;
+  display: grid;
+  gap: 7px;
+  text-align: left;
+}
+
+.encore-sc-tx b {
+  font:
+    700 1rem Fraunces,
+    Georgia,
+    serif;
+}
+
+.encore-sc-tx i {
+  display: block;
+  height: 7px;
+  border-radius: 3px;
+  background: var(--ink);
+  opacity: 0.7;
+}
+
+.encore-beam {
+  position: absolute;
+  top: -12px;
+  bottom: -12px;
+  left: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--acc);
+  box-shadow: 0 0 18px 6px color-mix(in srgb, var(--acc) 55%, transparent);
+  animation: encore-sw 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes encore-sw {
+  to {
+    left: calc(100% - 4px);
+  }
+}
+
+/* 3. Seat wave */
+.encore-sg {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+}
+
+.encore-sg-arc {
+  width: 176px;
+  height: 16px;
+  border-top: 3px solid var(--acc);
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  margin-bottom: 8px;
+}
+
+.encore-sr2 {
+  display: flex;
+  gap: 5px;
+}
+
+.encore-sd {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px 5px 2px 2px;
+  background: var(--line);
+  animation: encore-wv 1.9s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 70ms);
+}
+
+@keyframes encore-wv {
+  0%,
+  55%,
+  100% {
+    background: var(--line);
+    transform: none;
+  }
+  28% {
+    background: var(--acc);
+    transform: scale(1.2);
+  }
+}
+
+.encore-sd.is-held {
+  background: var(--acc);
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 5px var(--acc);
+  animation: encore-lk 1.2s ease-in-out infinite;
+}
+
+@keyframes encore-lk {
+  50% {
+    box-shadow:
+      0 0 0 3px var(--bg),
+      0 0 0 9px color-mix(in srgb, var(--acc) 25%, transparent);
+  }
+}
+
+/* 4. Payment stamp */
+.encore-py {
+  position: relative;
+  width: 210px;
+}
+
+.encore-pk {
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 16px;
+  height: 104px;
+  display: grid;
+  gap: 9px;
+  align-content: center;
+  animation: encore-bump 2.2s infinite;
+}
+
+.encore-pk i {
+  display: block;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--ink);
+  opacity: 0.75;
+}
+
+.encore-stamp2 {
+  position: absolute;
+  right: 14px;
+  top: 30px;
+  border: 3px solid #d62f4b;
+  color: #d62f4b;
+  font:
+    800 1.4rem 'Bricolage Grotesque',
+    sans-serif;
+  padding: 0 8px;
+  border-radius: 5px;
+  transform: rotate(-12deg);
+  animation: encore-stp 2.2s infinite;
+}
+
+@keyframes encore-stp {
+  0%,
+  38% {
+    opacity: 0;
+    transform: translateY(-50px) rotate(-12deg) scale(1.7);
+  }
+  50% {
+    opacity: 1;
+    transform: rotate(-12deg) scale(1);
+  }
+  86% {
+    opacity: 1;
+    transform: rotate(-12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-12deg);
+  }
+}
+
+@keyframes encore-bump {
+  0%,
+  48%,
+  58%,
+  100% {
+    transform: none;
+  }
+  51% {
+    transform: translateY(4px);
+  }
+}
+
+/* 5. Tear and refund */
+.encore-tr {
+  position: relative;
+  width: 220px;
+  height: 104px;
+  display: flex;
+}
+
+.encore-h1,
+.encore-h2 {
+  background: var(--paper);
+  color: var(--ink);
+  padding: 16px;
+  display: grid;
+  gap: 9px;
+  align-content: center;
+}
+
+.encore-h1 {
+  flex: 1;
+  border-radius: 12px 0 0 12px;
+  transform-origin: 100% 100%;
+  animation: encore-tl 2.8s infinite;
+}
+
+.encore-h2 {
+  width: 58px;
+  border-radius: 0 12px 12px 0;
+  border-left: 2px dashed #1c142055;
+  transform-origin: 0 100%;
+  animation: encore-tr2 2.8s infinite;
+}
+
+.encore-h1 i,
+.encore-h2 i {
+  display: block;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--ink);
+  opacity: 0.75;
+}
+
+@keyframes encore-tl {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  28% {
+    opacity: 1;
+    transform: none;
+  }
+  48%,
+  72% {
+    opacity: 1;
+    transform: translateX(-14px) rotate(-5deg);
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: translateX(-14px) rotate(-5deg);
+  }
+}
+
+@keyframes encore-tr2 {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  28% {
+    opacity: 1;
+    transform: none;
+  }
+  48%,
+  72% {
+    opacity: 1;
+    transform: translate(14px, 8px) rotate(6deg);
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: translate(14px, 8px) rotate(6deg);
+  }
+}
+
+.encore-coin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  margin: -18px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  opacity: 0;
+  animation: encore-cn 2.8s infinite;
+}
+
+@keyframes encore-cn {
+  0%,
+  46% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  86% {
+    opacity: 1;
+    transform: translateY(-30px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+
+/* 6. QR assembling */
+.encore-qg {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 3px;
+  width: 128px;
+  padding: 11px;
+  background: var(--paper);
+  border-radius: 12px;
+}
+
+.encore-qg i {
+  aspect-ratio: 1;
+  border-radius: 1px;
+}
+
+.encore-qg i.k {
+  background: var(--ink);
+  animation: encore-qp 2.6s infinite both;
+  animation-delay: var(--d);
+}
+
+@keyframes encore-qp {
+  0% {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+  16% {
+    opacity: 1;
+    transform: none;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 7. Ticket skeleton */
+.encore-skc-card {
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--srf);
+  border: 1px solid var(--line);
+  position: relative;
+}
+
+.encore-skc-card::before,
+.encore-skc-card::after {
+  content: '';
+  position: absolute;
+  top: 142px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.encore-skc-card::before {
+  left: -8px;
+}
+
+.encore-skc-card::after {
+  right: -8px;
+}
+
+.encore-sk-h {
+  height: 150px;
+}
+
+.encore-sk-b {
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.encore-sk-b i,
+.encore-sk-col i {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+}
+
+.encore-sk-table {
+  display: grid;
+  gap: 10px;
+  padding: 10px 4px;
+}
+
+.encore-sk-row {
+  display: grid;
+  grid-template-columns: 64px 1.3fr 1.2fr 0.7fr 0.8fr;
+  gap: 16px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 45%, var(--srf));
+}
+
+.encore-sk-thumb {
+  width: 64px;
+  height: 44px;
+  border-radius: 8px;
+}
+
+.encore-sk-col {
+  display: grid;
+  gap: 7px;
+}
+
+.encore-sh {
+  background: linear-gradient(
+    100deg,
+    var(--line) 30%,
+    color-mix(in srgb, var(--tx) 20%, transparent) 50%,
+    var(--line) 70%
+  );
+  background-size: 200% 100%;
+  animation: encore-shm 1.4s linear infinite;
+}
+
+@keyframes encore-shm {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* 8. Button ticket */
+.encore-btn-ticket.is-busy {
+  cursor: wait;
+  opacity: 0.92;
+}
+
+.encore-btn-ticket.is-busy::before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  height: 13px;
+  flex: none;
+  border-radius: 3px;
+  background: linear-gradient(90deg, currentColor 68%, transparent 68% 74%, currentColor 74%);
+  animation: encore-fl 1s linear infinite;
+}
+
+@keyframes encore-fl {
+  from {
+    transform: perspective(60px) rotateY(0);
+  }
+  to {
+    transform: perspective(60px) rotateY(360deg);
+  }
+}
+
+/* 9. Perforated progress */
+.encore-pg-bar-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 40px 16px;
+}
+
+.encore-pg-bar-wrap.is-inline {
+  padding: 8px 0 12px;
+}
+
+.encore-pg-bar {
+  position: relative;
+  width: min(360px, 88%);
+}
+
+.encore-pg-bar-wrap.is-inline .encore-pg-bar {
+  width: 100%;
+}
+
+.encore-trk,
+.encore-fill {
+  height: 10px;
+  border-radius: 5px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 9px, transparent 9px 13px);
+}
+
+.encore-fillw {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  animation: encore-fw 2.6s ease-in-out infinite;
+}
+
+.encore-fill {
+  width: 100%;
+  min-width: 300px;
+  background: repeating-linear-gradient(90deg, var(--acc) 0 9px, transparent 9px 13px);
+}
+
+.encore-rid {
+  position: absolute;
+  top: -6px;
+  left: 0;
+  width: 26px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: 0 4px 10px #0006;
+  animation: encore-rd 2.6s ease-in-out infinite;
+}
+
+.encore-rid::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  bottom: 3px;
+  border-left: 2px dashed #1c142055;
+}
+
+.encore-pg-bar-msg {
+  font-size: 0.9rem;
   font-weight: 600;
+  color: var(--mut);
+  margin: 0;
+}
+
+@keyframes encore-fw {
+  0% {
+    width: 2%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes encore-rd {
+  0% {
+    left: 0;
+  }
+  100% {
+    left: calc(100% - 26px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .encore-pt {
+  .encore-pt,
+  .encore-led,
+  .encore-beam,
+  .encore-sd,
+  .encore-sd.is-held,
+  .encore-pk,
+  .encore-stamp2,
+  .encore-h1,
+  .encore-h2,
+  .encore-coin,
+  .encore-qg i.k,
+  .encore-sh,
+  .encore-btn-ticket.is-busy::before,
+  .encore-fillw,
+  .encore-rid {
     animation: none;
+  }
+  .encore-pt {
     transform: none;
   }
-  .encore-led {
-    animation: none;
+  .encore-coin {
+    display: none;
   }
 }
 

@@ -5,6 +5,7 @@ import { bookTickets, MAX_TICKETS_PER_BOOKING } from '../api/bookingsApi';
 import { ApiError } from '../api/errors';
 import { getEventSeats, getUpcomingEvents, type PublicEvent } from '../api/eventsApi';
 import { Alert } from '../components/Alert';
+import { PaymentStampLoader, SeatWaveLoader } from '../components/EncoreLoaders';
 import { EventArtwork } from '../components/EventArtwork';
 import { SeatMap } from '../components/SeatMap';
 import { StageDiagram } from '../components/StageDiagram';
@@ -65,9 +66,11 @@ export const EventDetailPage = (): JSX.Element => {
   const [seatsLoaded, setSeatsLoaded] = useState(false);
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [hasUserAdjustedSeats, setHasUserAdjustedSeats] = useState(false);
-  const [isBooking, setIsBooking] = useState(false);
+  const [isRefreshingSeats, setIsRefreshingSeats] = useState(false);
+  const [bookingPhase, setBookingPhase] = useState<'idle' | 'paying' | 'printing'>('idle');
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const isBooking = bookingPhase !== 'idle';
 
   useDocumentTitle(`Encore: ${event?.name ?? 'event'}`);
 
@@ -105,6 +108,7 @@ export const EventDetailPage = (): JSX.Element => {
     if (!id) {
       return;
     }
+    setIsRefreshingSeats(true);
     try {
       const seats = await getEventSeats(apiClient, id);
       setTakenSeats(seats.takenSeats);
@@ -118,6 +122,8 @@ export const EventDetailPage = (): JSX.Element => {
         return;
       }
       setLoadError(err instanceof Error ? err.message : 'Unable to load seat availability.');
+    } finally {
+      setIsRefreshingSeats(false);
     }
   }, [apiClient, id]);
 
@@ -240,22 +246,20 @@ export const EventDetailPage = (): JSX.Element => {
       return;
     }
     setBookingError(null);
-    setIsBooking(true);
-    const startedAt = Date.now();
+    setBookingPhase('paying');
     const seatsToBook = [...effectiveSelectedSeats];
 
     try {
       const result = await bookTickets(apiClient, event.id, seatsToBook.length, seatsToBook);
-      const elapsed = Date.now() - startedAt;
-      const remaining = Math.max(0, getPrinterDelayMs() - elapsed);
-      await sleep(remaining);
+      setBookingPhase('printing');
+      await sleep(getPrinterDelayMs());
 
       const ref = result.booking.id.slice(0, 8).toUpperCase();
       navigate('/tickets', {
         state: { toast: `Booked. Your ticket ref is ${ref}.` },
       });
     } catch (err: unknown) {
-      setIsBooking(false);
+      setBookingPhase('idle');
       if (err instanceof ApiError) {
         if (err.statusCode === 401) {
           return;
@@ -281,7 +285,7 @@ export const EventDetailPage = (): JSX.Element => {
   };
 
   if (isLoading) {
-    return <TicketPrinterLoader message="Finding your seats…" />;
+    return <SeatWaveLoader message="Checking live seats…" />;
   }
 
   if (loadError) {
@@ -323,7 +327,8 @@ export const EventDetailPage = (): JSX.Element => {
 
   return (
     <div className="encore-page">
-      {isBooking && <TicketPrinterLoader message="Printing your ticket…" />}
+      {bookingPhase === 'paying' && <PaymentStampLoader message="Confirming your payment…" />}
+      {bookingPhase === 'printing' && <TicketPrinterLoader message="Printing your ticket…" />}
 
       <p>
         <Link to="/events" className="encore-focus">
@@ -354,6 +359,9 @@ export const EventDetailPage = (): JSX.Element => {
 
         <div className="encore-bk">
           <div className="encore-pan">
+            {isRefreshingSeats && (
+              <SeatWaveLoader overlay={false} message="Refreshing live seats…" />
+            )}
             <div className="encore-stg">
               <StageDiagram category={event.category} />
             </div>
@@ -421,17 +429,19 @@ export const EventDetailPage = (): JSX.Element => {
 
             <button
               type="button"
-              className="encore-btn encore-focus"
+              className={`encore-btn encore-btn-ticket${isBooking ? ' is-busy' : ''} encore-focus`}
               disabled={isSoldOut || tickets < 1 || isBooking}
               onClick={() => void handleBook()}
             >
               {isSoldOut
                 ? 'Sold out'
-                : isBooking
-                  ? 'Printing…'
-                  : tickets < 1
-                    ? 'Choose seats'
-                    : `Book ${tickets} ${tickets === 1 ? 'ticket' : 'tickets'}`}
+                : bookingPhase === 'paying'
+                  ? 'Confirming…'
+                  : bookingPhase === 'printing'
+                    ? 'Printing…'
+                    : tickets < 1
+                      ? 'Choose seats'
+                      : `Book ${tickets} ${tickets === 1 ? 'ticket' : 'tickets'}`}
             </button>
 
             <p className="encore-pol">

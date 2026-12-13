@@ -10,10 +10,14 @@ import {
 } from '../api/eventsApi';
 import { AdminDeletePanel } from '../components/AdminDeletePanel';
 import { Alert } from '../components/Alert';
+import {
+  PerforatedProgressLoader,
+  SeatWaveLoader,
+  TearRefundLoader,
+} from '../components/EncoreLoaders';
 import { EventArtwork } from '../components/EventArtwork';
 import { SeatMap } from '../components/SeatMap';
 import { StageDiagram } from '../components/StageDiagram';
-import { TicketPrinterLoader } from '../components/TicketPrinterLoader';
 import { Toast } from '../components/Toast';
 import { useApiClient } from '../hooks/useApiClient';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -151,7 +155,7 @@ export const AdminEventDetailPage = (): JSX.Element => {
   if (isLoading) {
     return (
       <div className="encore-admin-main">
-        <TicketPrinterLoader message="Loading event details..." />
+        <SeatWaveLoader message="Checking live seats…" />
       </div>
     );
   }
@@ -179,6 +183,7 @@ export const AdminEventDetailPage = (): JSX.Element => {
 
   return (
     <div className="encore-admin-main">
+      {isDeleting && <TearRefundLoader showCoin={false} message="Deleting event…" />}
       <p>
         <Link to="/admin" className="encore-focus hover:underline">
           ← All events
@@ -301,12 +306,13 @@ export const AdminEventDetailPage = (): JSX.Element => {
           <button
             type="submit"
             disabled={isAddingSeats}
-            className="encore-focus encore-admin-btn"
+            className={`encore-focus encore-admin-btn encore-btn-ticket${isAddingSeats ? ' is-busy' : ''}`}
             style={{ height: '46px' }}
           >
             {isAddingSeats ? 'Adding...' : 'Add seats'}
           </button>
         </form>
+        {isAddingSeats && <PerforatedProgressLoader inline decorative />}
         {addSeatsError && (
           <div className="encore-admin-msg" aria-live="polite">
             {addSeatsError}

@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { App } from '../src/App';
 import { saveStoredToken } from '../src/auth/tokenStorage';
 import type { PublicEvent } from '../src/api/eventsApi';
@@ -231,5 +231,70 @@ describe('AdminEventsPage (M13 backend pagination & UI fixes)', () => {
       /can’t be deleted|existing bookings/i,
     );
     expect(screen.getByText('Sold Show')).toBeInTheDocument();
+  });
+
+  it('M14: uses Ticket skeleton on table load, Perforated progress on pagination, Tear (no coin) on delete, and never uses Ticket printer/Payment/QR', async () => {
+    const allEvents = Array.from({ length: 8 }, (_, idx) =>
+      makeEvent(idx + 1, { name: `Table Event ${idx + 1}` }),
+    );
+
+    server.use(
+      http.get('/api/events/paginated', async ({ request }) => {
+        await delay(100);
+        const url = new URL(request.url);
+        const page = Number(url.searchParams.get('page') ?? '1');
+        const limit = Number(url.searchParams.get('limit') ?? '6');
+        const slice = allEvents.slice((page - 1) * limit, page * limit);
+        return HttpResponse.json({
+          events: slice,
+          pagination: {
+            page,
+            limit,
+            totalItems: allEvents.length,
+            totalPages: 2,
+            hasNextPage: page < 2,
+            hasPreviousPage: page > 1,
+          },
+          stats: {
+            totalEvents: allEvents.length,
+            onSaleCount: allEvents.length,
+            soldOutCount: 0,
+            totalSeatsAvailable: allEvents.length * 40,
+          },
+        });
+      }),
+      http.delete('/api/events/:id', async () => {
+        await delay(120);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const user = userEvent.setup();
+    const { container } = render(<App initialEntries={['/admin']} />);
+
+    // Initial table load uses Ticket skeleton, NEVER Ticket printer
+    await waitFor(() => {
+      expect(container.querySelector('[data-encore-loader="skel"]')).toBeInTheDocument();
+    });
+    expect(container.querySelector('[data-encore-loader="print"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-encore-loader="pay"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-encore-loader="qr"]')).not.toBeInTheDocument();
+
+    expect(await screen.findByText('Table Event 1')).toBeInTheDocument();
+
+    // Page change shows Perforated progress
+    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    expect(container.querySelector('[data-encore-loader="bar"]')).toBeInTheDocument();
+    expect(await screen.findByText('Table Event 7')).toBeInTheDocument();
+
+    // Deleting event shows Tear and refund WITHOUT coin
+    await user.click(screen.getByRole('button', { name: /delete table event 7/i }));
+    await user.click(screen.getByRole('button', { name: /yes, delete event/i }));
+    expect(container.querySelector('[data-encore-loader="tear"]')).toBeInTheDocument();
+    expect(container.querySelector('.encore-coin')).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/was deleted/i);
+    });
   });
 });

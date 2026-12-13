@@ -75,15 +75,36 @@ describe('Group E — Route protection', () => {
       }),
     );
 
-    render(<App initialEntries={['/events']} />);
+    const { container } = render(<App initialEntries={['/events']} />);
 
     expect(screen.getByRole('status')).toHaveTextContent(/restoring|loading/i);
+    expect(container.querySelector('[data-encore-loader="print"]')).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { level: 1, name: /welcome back/i }),
     ).not.toBeInTheDocument();
 
     expect(
       await screen.findByRole('heading', { level: 1, name: /upcoming events/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('47b. M14: AdminRoute session restoration uses Perforated progress (never Ticket printer)', async () => {
+    saveStoredToken(createTestJwt({ sub: 'a-restoring', role: 'ADMIN' }));
+    server.use(
+      http.get('/api/auth/me', async () => {
+        await delay(120);
+        return HttpResponse.json({ user: { id: 'a-restoring', role: 'ADMIN' } });
+      }),
+    );
+
+    const { container } = render(<App initialEntries={['/admin']} />);
+
+    expect(screen.getByRole('status')).toHaveTextContent(/restoring|loading/i);
+    expect(container.querySelector('[data-encore-loader="bar"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-encore-loader="print"]')).not.toBeInTheDocument();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /admin dashboard/i }),
     ).toBeInTheDocument();
   });
 

@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { App } from '../src/App';
 import { saveStoredToken } from '../src/auth/tokenStorage';
 import type { PublicEvent } from '../src/api/eventsApi';
@@ -196,5 +196,62 @@ describe('EventsPage (M13 backend pagination)', () => {
 
     render(<App initialEntries={['/events']} />);
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('M14: shows Ticket skeleton on initial load, Gate scanner while searching, and Perforated progress on page change', async () => {
+    const allEvents = Array.from({ length: 8 }, (_, idx) =>
+      makeEvent(idx + 1, { name: `Show ${idx + 1}` }),
+    );
+
+    server.use(
+      http.get('/api/events/paginated', async ({ request }) => {
+        await delay(120);
+        const url = new URL(request.url);
+        const page = Number(url.searchParams.get('page') ?? '1');
+        const limit = Number(url.searchParams.get('limit') ?? '6');
+        const name = url.searchParams.get('name') ?? '';
+        const list = name ? allEvents.filter((e) => e.name.includes(name)) : allEvents;
+        const slice = list.slice((page - 1) * limit, page * limit);
+        const totalPages = Math.max(1, Math.ceil(list.length / limit));
+        return HttpResponse.json({
+          events: slice,
+          pagination: {
+            page,
+            limit,
+            totalItems: list.length,
+            totalPages,
+            hasNextPage: page < totalPages,
+            hasPreviousPage: page > 1,
+          },
+          stats: {
+            totalEvents: list.length,
+            onSaleCount: list.length,
+            soldOutCount: 0,
+            totalSeatsAvailable: list.length * 25,
+          },
+        });
+      }),
+    );
+
+    const user = userEvent.setup();
+    const { container } = render(<App initialEntries={['/events']} />);
+
+    // Initial load shows Ticket skeleton (once session restore finishes and page fetches)
+    await waitFor(() => {
+      expect(container.querySelector('[data-encore-loader="skel"]')).toBeInTheDocument();
+    });
+    expect(await screen.findByText('Show 1')).toBeInTheDocument();
+
+    // Page change shows Perforated progress
+    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    expect(container.querySelector('[data-encore-loader="bar"]')).toBeInTheDocument();
+    expect(await screen.findByText('Show 7')).toBeInTheDocument();
+
+    // Filtering/searching shows Gate scanner
+    await user.type(screen.getByLabelText(/search by event name/i), 'Show 1');
+    await waitFor(() => {
+      expect(container.querySelector('[data-encore-loader="scan"]')).toBeInTheDocument();
+    });
+    expect(await screen.findByText('Show 1')).toBeInTheDocument();
   });
 });

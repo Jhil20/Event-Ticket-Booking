@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { Spinner } from '../components/Spinner';
+import { TicketPrinterLoader } from '../components/TicketPrinterLoader';
 import { useAuth } from '../hooks/useAuth';
 import { buildLoginRedirectUrl } from './redirectUtils';
 
@@ -14,11 +14,7 @@ export const CustomerRoute = (): JSX.Element => {
   const location = useLocation();
 
   if (status === 'restoring') {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center px-6">
-        <Spinner label="Restoring session..." />
-      </div>
-    );
+    return <TicketPrinterLoader message="Restoring session…" />;
   }
 
   if (status === 'unauthenticated') {

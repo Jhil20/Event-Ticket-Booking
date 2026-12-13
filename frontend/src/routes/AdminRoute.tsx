@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { Spinner } from '../components/Spinner';
+import { PerforatedProgressLoader } from '../components/EncoreLoaders';
 import { useAuth } from '../hooks/useAuth';
 import { buildLoginRedirectUrl } from './redirectUtils';
 
@@ -15,7 +15,7 @@ export const AdminRoute = (): JSX.Element => {
   if (status === 'restoring') {
     return (
       <div className="flex min-h-[60vh] items-center justify-center px-6">
-        <Spinner label="Restoring session..." />
+        <PerforatedProgressLoader message="Restoring session…" />
       </div>
     );
   }

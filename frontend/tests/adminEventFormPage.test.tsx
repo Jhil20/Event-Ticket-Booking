@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { App } from '../src/App';
 import { saveStoredToken } from '../src/auth/tokenStorage';
 import type { PublicEvent } from '../src/api/eventsApi';
@@ -227,5 +227,53 @@ describe('AdminEventFormPage (M13 auto-code, custom picker & edit seat map)', ()
     expect(
       await screen.findByRole('heading', { level: 1, name: /access denied|unauthorized/i }),
     ).toBeInTheDocument();
+  });
+
+  it('M14: shows Perforated progress on edit load and Button ticket on Save changes (never Ticket printer)', async () => {
+    server.use(
+      http.get('/api/events', async () => {
+        await delay(90);
+        return HttpResponse.json({ events: [existingEvent], truncated: false, limit: 500 });
+      }),
+      http.get(`/api/events/${existingEvent.id}/seats`, () =>
+        HttpResponse.json({
+          eventId: existingEvent.id,
+          seatsAvailable: 120,
+          takenSeats: [],
+          mySeats: [],
+        }),
+      ),
+      http.put(`/api/events/${existingEvent.id}`, async () => {
+        await delay(120);
+        return HttpResponse.json({
+          event: {
+            ...existingEvent,
+            name: 'Updated Name',
+            createdAt: '2026-12-13T10:00:00.000Z',
+            updatedAt: '2026-12-13T10:05:00.000Z',
+          },
+        });
+      }),
+    );
+
+    const user = userEvent.setup();
+    const { container } = render(
+      <App initialEntries={[`/admin/events/${existingEvent.id}/edit`]} />,
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-encore-loader="bar"]')).toHaveTextContent(
+        /loading event/i,
+      );
+    });
+    expect(container.querySelector('[data-encore-loader="print"]')).not.toBeInTheDocument();
+
+    const saveBtn = await screen.findByRole('button', { name: /save changes/i });
+    await user.click(saveBtn);
+
+    expect(screen.getByRole('button', { name: /saving/i })).toHaveClass(
+      'encore-btn-ticket',
+      'is-busy',
+    );
   });
 });

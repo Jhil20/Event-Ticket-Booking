@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type JSX } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useRouteFocus } from '../hooks/useRouteFocus';
+import { PerforatedProgressLoader } from './EncoreLoaders';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
   `encore-focus text-[0.95rem] transition ${
@@ -27,7 +28,23 @@ export const AppShell = (): JSX.Element => {
 
   const [openedOnPath, setOpenedOnPath] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const prevPathnameRef = useRef<string>(location.pathname);
+
+  useEffect(() => {
+    if (prevPathnameRef.current === location.pathname) {
+      return;
+    }
+    prevPathnameRef.current = location.pathname;
+    setIsNavigating(true);
+    const timer = window.setTimeout(() => {
+      setIsNavigating(false);
+    }, 260);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [location.pathname]);
 
   const isMobileMenuOpen = openedOnPath === location.pathname;
   const isHomeRoute = location.pathname === '/';
@@ -205,6 +222,11 @@ export const AppShell = (): JSX.Element => {
       </header>
 
       <main id="main-content" tabIndex={-1} className="outline-none">
+        {isNavigating && !isOverlayHeader && (
+          <div className="mx-auto max-w-[1180px] px-[clamp(16px,4vw,48px)] pt-2">
+            <PerforatedProgressLoader inline decorative />
+          </div>
+        )}
         <Outlet />
       </main>
     </div>

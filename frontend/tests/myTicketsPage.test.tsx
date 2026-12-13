@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { App } from '../src/App';
 import { saveStoredToken } from '../src/auth/tokenStorage';
 import type { MyBookingItem } from '../src/api/bookingsApi';
@@ -153,5 +153,44 @@ describe('MyTicketsPage', () => {
     render(<App initialEntries={['/tickets']} />);
     expect(await screen.findByText(/cancellation closed/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /cancel booking/i })).not.toBeInTheDocument();
+  });
+
+  it('M14: shows QR assembling while loading bookings and Tear and refund (with coin) while cancelling', async () => {
+    server.use(
+      http.get('/api/bookings/me', async () => {
+        await delay(100);
+        return HttpResponse.json({ bookings: baseBookings, truncated: false, limit: 500 });
+      }),
+      http.post(`/api/bookings/${BOOKING_UP_ID}/cancel`, async () => {
+        await delay(140);
+        return HttpResponse.json({
+          booking: {
+            ...baseBookings[0],
+            status: 'CANCELLED',
+            cancelledAt: '2026-12-13T12:00:00.000Z',
+            canCancel: false,
+          },
+        });
+      }),
+    );
+
+    const user = userEvent.setup();
+    const { container } = render(<App initialEntries={['/tickets']} />);
+
+    // Initial load -> QR assembling (once session restore finishes and bookings load)
+    await waitFor(() => {
+      expect(container.querySelector('[data-encore-loader="qr"]')).toBeInTheDocument();
+    });
+    await user.click(await screen.findByRole('button', { name: /cancel booking/i }));
+    await user.click(screen.getByRole('button', { name: /yes, cancel booking/i }));
+
+    // Cancelling -> Tear and refund with coin
+    expect(container.querySelector('[data-encore-loader="tear"]')).toBeInTheDocument();
+    expect(container.querySelector('.encore-coin')).toBeInTheDocument();
+
+    expect(await screen.findByRole('tab', { name: /cancelled \(2\)/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 });

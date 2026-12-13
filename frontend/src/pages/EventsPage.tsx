@@ -10,6 +10,11 @@ import {
   type PublicEvent,
 } from '../api/eventsApi';
 import { Alert } from '../components/Alert';
+import {
+  GateScannerLoader,
+  PerforatedProgressLoader,
+  TicketSkeletonLoader,
+} from '../components/EncoreLoaders';
 import { EventArtwork } from '../components/EventArtwork';
 import { PageSizeSelector, PaginationBar } from '../components/PaginationBar';
 import { useAuth } from '../hooks/useAuth';
@@ -78,12 +83,14 @@ export const EventsPage = (): JSX.Element => {
   });
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchKind, setFetchKind] = useState<'initial' | 'search' | 'page'>('initial');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const dateDetailsRef = useRef<HTMLDetailsElement | null>(null);
   const priceDetailsRef = useRef<HTMLDetailsElement | null>(null);
   const filterBarRef = useRef<HTMLDivElement | null>(null);
   const prevFiltersRef = useRef<EventSearchFilters>(filters);
+  const hasFetchedOnceRef = useRef(false);
 
   const validationError = useMemo<string | null>(() => {
     if (filters.from && filters.to && filters.from > filters.to) {
@@ -154,9 +161,16 @@ export const EventsPage = (): JSX.Element => {
     const filtersChanged = prevFiltersRef.current !== filters;
     prevFiltersRef.current = filters;
     const delayMs = filtersChanged ? SEARCH_DEBOUNCE_MS : 0;
+    const nextKind: 'initial' | 'search' | 'page' = !hasFetchedOnceRef.current
+      ? 'initial'
+      : filtersChanged
+        ? 'search'
+        : 'page';
 
     let cancelled = false;
     const executeFetch = (): void => {
+      hasFetchedOnceRef.current = true;
+      setFetchKind(nextKind);
       setIsLoading(true);
       setErrorMessage(null);
 
@@ -454,7 +468,17 @@ export const EventsPage = (): JSX.Element => {
         <PageSizeSelector limit={limit} onLimitChange={handleLimitChange} />
       </div>
 
-      {!isLoading && events.length === 0 && !errorMessage ? (
+      {isLoading && hasLoadedOnce && fetchKind === 'page' && (
+        <PerforatedProgressLoader inline message="Loading page…" />
+      )}
+
+      {isLoading && hasLoadedOnce && fetchKind === 'search' && (
+        <GateScannerLoader message="Searching events…" />
+      )}
+
+      {isLoading && !hasLoadedOnce ? (
+        <TicketSkeletonLoader variant="grid" count={limit} label="Loading events…" />
+      ) : !isLoading && events.length === 0 && !errorMessage ? (
         <p className="encore-empty">
           No events match these filters. Try widening the dates or price range.
         </p>

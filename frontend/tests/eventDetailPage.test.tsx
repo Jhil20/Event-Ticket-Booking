@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { App } from '../src/App';
 import { saveStoredToken } from '../src/auth/tokenStorage';
 import type { PublicEvent } from '../src/api/eventsApi';
@@ -232,5 +232,88 @@ describe('EventDetailPage', () => {
 
     render(<App initialEntries={[`/events/${EVENT_ID}`]} />);
     expect(await screen.findByRole('button', { name: /sold out/i })).toBeDisabled();
+  });
+
+  it('M14: shows Seat wave on open, Payment stamp + Button ticket while paying, and Ticket printer after payment', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
+
+    try {
+      server.use(
+        http.get('/api/events', async () => {
+          await delay(80);
+          return HttpResponse.json({ events: [sampleEvent], truncated: false, limit: 500 });
+        }),
+        http.get(`/api/events/${EVENT_ID}/seats`, () =>
+          HttpResponse.json({
+            eventId: EVENT_ID,
+            seatsAvailable: 4,
+            takenSeats: [],
+            mySeats: [],
+          }),
+        ),
+        http.post(`/api/events/${EVENT_ID}/book`, async () => {
+          await delay(140);
+          return HttpResponse.json(
+            {
+              booking: {
+                id: '30000000-0000-4000-8000-000000000001',
+                userId: 'user-1',
+                eventId: EVENT_ID,
+                tickets: 1,
+                seats: ['A1'],
+                totalInPaise: 150000,
+                status: 'CONFIRMED',
+                bookedAt: '2026-12-13T10:00:00.000Z',
+                createdAt: '2026-12-13T10:00:00.000Z',
+                event: {
+                  name: sampleEvent.name,
+                  startsAt: sampleEvent.startsAt,
+                },
+              },
+            },
+            { status: 201 },
+          );
+        }),
+        http.get('/api/bookings/me', () =>
+          HttpResponse.json({ bookings: [], truncated: false, limit: 500 }),
+        ),
+      );
+
+      const user = userEvent.setup();
+      const { container } = render(<App initialEntries={[`/events/${EVENT_ID}`]} />);
+
+      // Opening event -> Seat wave (once session restore finishes and event/seats load)
+      await waitFor(() => {
+        expect(container.querySelector('[data-encore-loader="seats"]')).toBeInTheDocument();
+      });
+      const bookBtn = await screen.findByRole('button', { name: /book 1 ticket/i });
+
+      await user.click(bookBtn);
+
+      // Confirming payment -> Payment stamp + Button ticket busy
+      expect(container.querySelector('[data-encore-loader="pay"]')).toBeInTheDocument();
+      expect(bookBtn).toHaveClass('encore-btn-ticket', 'is-busy');
+
+      // After payment -> Ticket printer before redirect
+      await waitFor(() => {
+        expect(container.querySelector('[data-encore-loader="print"]')).toBeInTheDocument();
+      });
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: /my tickets/i }),
+      ).toBeInTheDocument();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

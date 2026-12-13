@@ -5,6 +5,7 @@ import { cancelBooking, getMyBookings, type MyBookingItem } from '../api/booking
 import { ApiError } from '../api/errors';
 import { Alert } from '../components/Alert';
 import { BookingStubCard } from '../components/BookingStubCard';
+import { QrAssemblingLoader, TearRefundLoader } from '../components/EncoreLoaders';
 import { Toast } from '../components/Toast';
 import { useAuth } from '../hooks/useAuth';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -167,8 +168,10 @@ export const MyTicketsPage = (): JSX.Element => {
         ))}
       </div>
 
+      {cancellingId !== null && <TearRefundLoader showCoin message="Cancelling and refunding…" />}
+
       {isLoading ? (
-        <p className="encore-empty">Loading your tickets…</p>
+        <QrAssemblingLoader overlay={false} message="Loading your tickets…" />
       ) : activeBookings.length === 0 ? (
         <p className="encore-empty">
           {activeTab === 'upcoming' ? (

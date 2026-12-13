@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { App } from '../src/App';
 import { saveStoredToken } from '../src/auth/tokenStorage';
 import type { PublicEvent } from '../src/api/eventsApi';
@@ -121,5 +121,64 @@ describe('AdminEventDetailPage', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/can’t be deleted/i);
     expect(alert).toHaveTextContent(/2 booked seats/i);
+  });
+
+  it('M14: shows Seat wave when opening event seat map, Button ticket on Add seats, and Tear (no coin) on delete', async () => {
+    server.use(
+      http.get('/api/events', async () => {
+        await delay(90);
+        return HttpResponse.json({ events: [sampleEvent], truncated: false, limit: 500 });
+      }),
+      http.get(`/api/events/${sampleEvent.id}/seats`, () =>
+        HttpResponse.json({
+          eventId: sampleEvent.id,
+          seatsAvailable: 10,
+          takenSeats: [],
+          mySeats: [],
+        }),
+      ),
+      http.post(`/api/events/${sampleEvent.id}/add-seats`, async () => {
+        await delay(120);
+        return HttpResponse.json({
+          event: {
+            ...sampleEvent,
+            seatsAvailable: 20,
+            createdAt: '2026-12-13T10:00:00.000Z',
+            updatedAt: '2026-12-13T10:05:00.000Z',
+          },
+        });
+      }),
+      http.delete(`/api/events/${sampleEvent.id}`, async () => {
+        await delay(120);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const user = userEvent.setup();
+    const { container } = render(<App initialEntries={[`/admin/events/${sampleEvent.id}`]} />);
+
+    // Opening admin event uses Seat wave (never Ticket printer)
+    await waitFor(() => {
+      expect(container.querySelector('[data-encore-loader="seats"]')).toBeInTheDocument();
+    });
+    expect(container.querySelector('[data-encore-loader="print"]')).not.toBeInTheDocument();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /neon parade live/i }),
+    ).toBeInTheDocument();
+
+    // Add seats uses Button ticket busy state
+    await user.click(screen.getByRole('button', { name: /^add seats$/i }));
+    expect(screen.getByRole('button', { name: /adding/i })).toHaveClass(
+      'encore-btn-ticket',
+      'is-busy',
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(/added 10 seats/i);
+
+    // Deleting event uses Tear without coin
+    await user.click(screen.getByRole('button', { name: /^delete$/i }));
+    await user.click(screen.getByRole('button', { name: /yes, delete event/i }));
+    expect(container.querySelector('[data-encore-loader="tear"]')).toBeInTheDocument();
+    expect(container.querySelector('.encore-coin')).not.toBeInTheDocument();
   });
 });
