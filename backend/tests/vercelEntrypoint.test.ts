@@ -10,7 +10,7 @@ import defaultVercelApp, {
   createLazyVercelApp,
   createVercelApp,
   getOrCreatePrismaClient,
-} from '../src/vercel';
+} from '../src';
 
 interface ErrorBody {
   statusCode: number;
@@ -36,7 +36,7 @@ describe('Vercel Express entrypoint and multi-service config', () => {
     ping: jest.fn<Promise<void>, []>().mockResolvedValue(undefined),
   });
 
-  it('exports a default Express app from both src/vercel.ts and src/index.ts without eagerly requiring DATABASE_URL', () => {
+  it('exports a default Express app from both src/index.ts and src/index.ts without eagerly requiring DATABASE_URL', () => {
     expect(typeof defaultVercelApp).toBe('function');
     expect(typeof indexVercelApp).toBe('function');
   });
@@ -207,5 +207,11 @@ describe('Vercel Express entrypoint and multi-service config', () => {
       { source: '/api/(.*)', destination: { service: 'backend' } },
       { source: '/(.*)', destination: { service: 'frontend' } },
     ]);
+
+    const rootPkgPath = path.join(repoRoot, 'package.json');
+    const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, 'utf8')) as {
+      workspaces?: string[];
+    };
+    expect(rootPkg.workspaces).toEqual(expect.arrayContaining(['backend', 'frontend']));
   });
 });
