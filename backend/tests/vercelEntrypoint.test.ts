@@ -5,12 +5,8 @@ import request from 'supertest';
 import { JwtTokenService } from '../src/auth/jwtTokenService';
 import type { DatabaseClient } from '../src/db/prisma';
 import type { Clock } from '../src/utils/clock';
-import indexVercelApp from '../src/index';
-import defaultVercelApp, {
-  createLazyVercelApp,
-  createVercelApp,
-  getOrCreatePrismaClient,
-} from '../src';
+import defaultVercelApp, * as indexModule from '../src';
+import { createVercelApp, getOrCreatePrismaClient } from '../src';
 
 interface ErrorBody {
   statusCode: number;
@@ -36,12 +32,12 @@ describe('Vercel Express entrypoint and multi-service config', () => {
     ping: jest.fn<Promise<void>, []>().mockResolvedValue(undefined),
   });
 
-  it('exports a default Express app from both src/index.ts and src/index.ts without eagerly requiring DATABASE_URL', () => {
+  it('exports a default Express app from src/index.ts without lazy wrapper', () => {
     expect(typeof defaultVercelApp).toBe('function');
-    expect(typeof indexVercelApp).toBe('function');
+    expect(Reflect.get(indexModule, 'createLazyVercelApp')).toBeUndefined();
   });
 
-  it('initializes lazily once across warm requests and routes /api/health and 404 responses', async () => {
+  it('creates a configured Express app via createVercelApp and routes /api/health and 404 responses', async () => {
     const db = createStubDb();
     const findUniqueMock = jest.fn<Promise<null>, [unknown]>().mockResolvedValue(null);
     const stubPrisma = {
@@ -49,16 +45,12 @@ describe('Vercel Express entrypoint and multi-service config', () => {
         findUnique: findUniqueMock,
       },
     } as unknown as PrismaClient;
-    let initCount = 0;
 
-    const app = createLazyVercelApp(() => {
-      initCount += 1;
-      return {
-        rawEnv: validRawEnv,
-        db,
-        prisma: stubPrisma,
-        clock: fixedClock,
-      };
+    const app = createVercelApp({
+      rawEnv: validRawEnv,
+      db,
+      prisma: stubPrisma,
+      clock: fixedClock,
     });
 
     const tokenService = new JwtTokenService({
@@ -89,7 +81,6 @@ describe('Vercel Express entrypoint and multi-service config', () => {
     expect(notFoundRes.status).toBe(404);
     expect(notFoundBody.code).toBe('NOT_FOUND');
 
-    expect(initCount).toBe(1);
     expect(findUniqueMock).toHaveBeenCalledTimes(1);
     expect(db.ping).toHaveBeenCalledTimes(1);
   });
@@ -106,33 +97,6 @@ describe('Vercel Express entrypoint and multi-service config', () => {
         clock: fixedClock,
       }),
     ).toThrow(/DATABASE_URL/);
-  });
-
-  it('createLazyVercelApp returns sanitized 500 JSON if runtime configuration is invalid', async () => {
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const app = createLazyVercelApp(() => ({
-      rawEnv: {
-        NODE_ENV: 'production',
-        JWT_SECRET: 'super-secret-value-12345',
-        JWT_EXPIRES_IN: '1h',
-      },
-      db: createStubDb(),
-      clock: fixedClock,
-    }));
-
-    const res = await request(app).get('/api/health');
-    const body = res.body as ErrorBody;
-
-    expect(res.status).toBe(500);
-    expect(body).toEqual({
-      statusCode: 500,
-      code: 'INTERNAL_SERVER_ERROR',
-      message: 'An unexpected error occurred',
-    });
-    expect(res.text).not.toContain('super-secret-value-12345');
-    expect(res.text).not.toContain('DATABASE_URL');
-
-    errorSpy.mockRestore();
   });
 
   it('reuses a cached PrismaClient singleton for the same DATABASE_URL across warm invocations', () => {

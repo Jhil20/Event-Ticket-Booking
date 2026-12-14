@@ -2,10 +2,6 @@
   "name": "event-ticket-booking",
   "version": "1.0.0",
   "private": true,
-  "workspaces": [
-    "backend",
-    "frontend"
-  ],
   "scripts": {
     "prepare": "husky",
     "format": "prettier --write .",

@@ -1,9 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
-import express, { type Express, type NextFunction, type Request, type Response } from 'express';
+import type { Express } from 'express';
 import { loadConfig, parseConfig, type AppConfig } from './config/env';
 import { createConfiguredApp } from './createConfiguredApp';
 import { createPrismaClient, type DatabaseClient } from './db/prisma';
-import { errorHandler } from './middleware/errorHandler';
 import type { Clock } from './utils/clock';
 
 export interface VercelAppOptions {
@@ -56,31 +55,6 @@ export const createVercelApp = (options: VercelAppOptions = {}): Express => {
   });
 };
 
-/**
- * Creates a lazy Express wrapper that initializes the configured app once on first request.
- */
-export const createLazyVercelApp = (getOptions?: () => VercelAppOptions): Express => {
-  const app = express();
-  let cachedApp: Express | undefined;
-
-  app.use((req: Request, res: Response, next: NextFunction): void => {
-    try {
-      if (!cachedApp) {
-        const options = getOptions ? getOptions() : {};
-        cachedApp = createVercelApp(options);
-      }
-      cachedApp(req, res, next);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unknown initialization error';
-      console.error(`Vercel app initialization failed: ${message}`);
-      next(new Error('Application configuration error'));
-    }
-  });
-
-  app.use(errorHandler);
-  return app;
-};
-
-const app = createLazyVercelApp();
+const app = createVercelApp();
 
 export default app;
