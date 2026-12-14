@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import 'express';
 import type { Express } from 'express';
 import { loadConfig, parseConfig, type AppConfig } from './config/env';
 import { createConfiguredApp } from './createConfiguredApp';
